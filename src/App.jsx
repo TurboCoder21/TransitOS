@@ -15,16 +15,18 @@ const initialVehicles = [
 ]
 
 const initialDrivers = [
-  { id: 'D-01', name: 'Ramesh Kumar', license: 'MH-DL-2018-001', safetyScore: 98, status: 'Available' },
-  { id: 'D-02', name: 'Suresh Singh', license: 'MH-DL-2019-042', safetyScore: 92, status: 'Available' },
-  { id: 'D-03', name: 'Amit Patel', license: 'MH-DL-2015-112', safetyScore: 100, status: 'On Trip' },
-  { id: 'D-04', name: 'Vikram Desai', license: 'MH-DL-2021-088', safetyScore: 85, status: 'Suspended' },
+  { id: 'D-01', name: 'Ramesh Kumar', license: 'MH-DL-2018-001', safetyScore: 98, gender: 'M', womenSafetyCertified: true, status: 'Available' },
+  { id: 'D-02', name: 'Suresh Singh', license: 'MH-DL-2019-042', safetyScore: 92, gender: 'M', womenSafetyCertified: false, status: 'Available' },
+  { id: 'D-03', name: 'Amit Patel', license: 'MH-DL-2015-112', safetyScore: 100, gender: 'M', womenSafetyCertified: true, status: 'On Trip' },
+  { id: 'D-04', name: 'Vikram Desai', license: 'MH-DL-2021-088', safetyScore: 85, gender: 'M', womenSafetyCertified: false, status: 'Suspended' },
+  { id: 'D-05', name: 'Priya Sharma', license: 'MH-DL-2020-311', safetyScore: 97, gender: 'F', womenSafetyCertified: true, status: 'Available' },
+  { id: 'D-06', name: 'Anjali Nair', license: 'MH-DL-2022-204', safetyScore: 94, gender: 'F', womenSafetyCertified: true, status: 'Available' },
 ]
 
 const initialTrips = [
-  { id: 'T-1001', source: 'Andheri East', destination: 'Bandra Kurla Complex', vehicleId: 'V-03', driverId: 'D-03', weight: 1400, distance: 24, revenue: 6500, status: 'Dispatched' },
-  { id: 'T-1000', source: 'Vashi', destination: 'Thane', vehicleId: 'V-01', driverId: 'D-01', weight: 600, distance: 32, revenue: 5200, status: 'Completed' },
-  { id: 'T-0999', source: 'Panvel', destination: 'Andheri West', vehicleId: 'V-03', driverId: 'D-03', weight: 1300, distance: 41, revenue: 8800, status: 'Completed' },
+  { id: 'T-1001', source: 'Andheri East', destination: 'Bandra Kurla Complex', vehicleId: 'V-03', driverId: 'D-03', weight: 1400, distance: 24, revenue: 6500, womenSafety: true, status: 'Dispatched', refund: 0 },
+  { id: 'T-1000', source: 'Vashi', destination: 'Thane', vehicleId: 'V-01', driverId: 'D-01', weight: 600, distance: 32, revenue: 5200, womenSafety: false, status: 'Completed', refund: 0 },
+  { id: 'T-0999', source: 'Panvel', destination: 'Andheri West', vehicleId: 'V-03', driverId: 'D-03', weight: 1300, distance: 41, revenue: 8800, womenSafety: false, status: 'Completed', refund: 0 },
 ]
 
 const initialMaintenance = [
@@ -76,6 +78,16 @@ const Icon = {
   bus: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16"/><path d="M7 17v2"/><path d="M17 17v2"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>,
   train: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14"/><path d="m7 20 2-3"/><path d="m17 20-2-3"/><circle cx="9" cy="13" r=".6"/><circle cx="15" cy="13" r=".6"/></svg>,
   plane: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10.2 3.3a1.4 1.4 0 0 1 2.6 0l1.6 6.1 6 3.4-.7 2-6-1.4-1.4 4 1.7 1.5-.6 1.4-2.9-1-2.9 1-.6-1.4 1.7-1.5-1.4-4-6 1.4-.7-2 6-3.4z"/></svg>,
+  shield: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3 5 6v5c0 4 3 7.5 7 9 4-1.5 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>,
+  refund: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>,
+}
+
+function SafetyBadge({ small }) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full bg-pink-400/10 font-medium text-pink-300 ring-1 ring-pink-400/30 ${small ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'}`}>
+      <Icon.shield className={small ? 'h-3 w-3' : 'h-3.5 w-3.5'} /> Women Safety
+    </span>
+  )
 }
 
 const MODE = {
@@ -136,6 +148,7 @@ export default function App() {
   const [dispatchOpen, setDispatchOpen] = useState(false)
   const [maintOpen, setMaintOpen] = useState(false)
   const [expenseOpen, setExpenseOpen] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState(null)
   const [toast, setToast] = useState(null)
 
   const flash = (msg, tone = 'ok') => {
@@ -158,16 +171,16 @@ export default function App() {
   const availVehicles = vehicles.filter(v => v.status === 'Available')
   const availDrivers = drivers.filter(d => d.status === 'Available')
 
-  const dispatchTrip = ({ source, destination, vehicleId, driverId, weight, distance }) => {
+  const dispatchTrip = ({ source, destination, vehicleId, driverId, weight, distance, womenSafety }) => {
     setVehicles(vs => vs.map(v => v.id === vehicleId ? { ...v, status: 'On Trip' } : v))
     setDrivers(ds => ds.map(d => d.id === driverId ? { ...d, status: 'On Trip' } : d))
     const num = 1002 + trips.filter(t => t.id.startsWith('T-')).length
     setTrips(ts => [
-      { id: `T-${num}`, source, destination, vehicleId, driverId, weight: Number(weight), distance: Number(distance) || 0, revenue: Math.round((Number(distance) || 0) * 210), status: 'Dispatched' },
+      { id: `T-${num}`, source, destination, vehicleId, driverId, weight: Number(weight), distance: Number(distance) || 0, revenue: Math.round((Number(distance) || 0) * 210), womenSafety: !!womenSafety, status: 'Dispatched', refund: 0 },
       ...ts,
     ])
     setDispatchOpen(false)
-    flash('Trip dispatched — vehicle & driver now On Trip')
+    flash(womenSafety ? 'Trip dispatched with Women Safety protocol active' : 'Trip dispatched — vehicle & driver now On Trip')
   }
 
   const completeTrip = (trip) => {
@@ -175,6 +188,18 @@ export default function App() {
     setDrivers(ds => ds.map(d => d.id === trip.driverId ? { ...d, status: 'Available' } : d))
     setTrips(ts => ts.map(t => t.id === trip.id ? { ...t, status: 'Completed' } : t))
     flash('Trip completed — assets released to Available')
+  }
+
+  /* ---- cancel a dispatched trip: restore assets + issue refund ---- */
+  const REFUND_PCT = { 'Vehicle breakdown': 1, 'Safety concern': 1, 'Route blocked': 0.75, 'Customer request': 0.5, 'Other': 0.5 }
+  const cancelTrip = ({ trip, reason }) => {
+    const pct = REFUND_PCT[reason] ?? 0.5
+    const refund = Math.round((trip.revenue || 0) * pct)
+    setVehicles(vs => vs.map(v => v.id === trip.vehicleId ? { ...v, status: 'Available' } : v))
+    setDrivers(ds => ds.map(d => d.id === trip.driverId ? { ...d, status: 'Available' } : d))
+    setTrips(ts => ts.map(t => t.id === trip.id ? { ...t, status: 'Cancelled', refund, cancelReason: reason } : t))
+    setCancelTarget(null)
+    flash(`Trip cancelled — ₹${refund.toLocaleString('en-IN')} refund issued (${reason})`)
   }
 
   /* ---- maintenance: create → vehicle In Shop; close → Available (unless Retired) ---- */
@@ -298,10 +323,10 @@ export default function App() {
           </header>
 
           <div className="px-6 py-6">
-            {view === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} onComplete={completeTrip} />}
+            {view === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
             {view === 'vehicles' && <VehicleTable vehicles={vehicles} />}
             {view === 'drivers' && <DriverTable drivers={drivers} />}
-            {view === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} />}
+            {view === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
             {view === 'maintenance' && <MaintenanceTable maintenance={maintenance} vehicles={vehicles} onClose={closeMaintenance} />}
             {view === 'expenses' && <ExpenseView expenses={expenses} maintenance={maintenance} vehicles={vehicles} />}
             {view === 'reports' && <ReportsView vehicles={vehicles} drivers={drivers} trips={trips} expenses={expenses} maintenance={maintenance} onExport={(m) => flash(m)} />}
@@ -338,6 +363,15 @@ export default function App() {
         />
       )}
 
+      {cancelTarget && (
+        <CancelModal
+          trip={cancelTarget}
+          refundPct={REFUND_PCT}
+          onClose={() => setCancelTarget(null)}
+          onConfirm={cancelTrip}
+        />
+      )}
+
       {/* ---------------- Toast ---------------- */}
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
@@ -355,7 +389,7 @@ export default function App() {
 /* ------------------------------------------------------------------ */
 /*  Dashboard view                                                     */
 /* ------------------------------------------------------------------ */
-function Dashboard({ kpis, vehicles, trips, drivers, onComplete }) {
+function Dashboard({ kpis, vehicles, trips, drivers, onComplete, onCancel }) {
   const nameOf = (id, list) => list.find(x => x.id === id)?.name || list.find(x => x.id === id)?.model || id
   return (
     <div className="space-y-6">
@@ -407,12 +441,18 @@ function Dashboard({ kpis, vehicles, trips, drivers, onComplete }) {
                   <p className="text-xs font-medium text-slate-300">{t.id}</p>
                   <Pill status={t.status} />
                 </div>
-                <p className="mt-2 text-sm text-white">{t.source} <span className="text-slate-500">→</span> {t.destination}</p>
+                <p className="mt-2 flex items-center gap-2 text-sm text-white">{t.source} <span className="text-slate-500">→</span> {t.destination} {t.womenSafety && <SafetyBadge small />}</p>
                 <p className="mt-1 text-xs text-slate-500">{nameOf(t.driverId, drivers)} · {nameOf(t.vehicleId, vehicles)} · {t.weight} kg</p>
-                <button onClick={() => onComplete(t)}
-                  className="mt-3 w-full rounded-lg bg-white/5 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
-                  Complete Trip
-                </button>
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => onComplete(t)}
+                    className="flex-1 rounded-lg bg-white/5 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
+                    Complete
+                  </button>
+                  <button onClick={() => onCancel(t)}
+                    className="flex-1 rounded-lg bg-white/5 py-2 text-xs font-semibold text-rose-300 ring-1 ring-rose-400/20 transition hover:bg-rose-400/10">
+                    Cancel
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -575,7 +615,7 @@ function DriverTable({ drivers }) {
       sortKey={fs.sortKey} sortDir={fs.sortDir} onSort={fs.onSort}
       toolbar={<Toolbar search={fs.search} setSearch={fs.setSearch} filter={fs.filter} setFilter={fs.setFilter}
         filterOptions={['Available', 'On Trip', 'Off Duty', 'Suspended']} placeholder="Search drivers…" />}
-      columns={[{label:'ID',key:'id'},{label:'Name',key:'name'},{label:'License',key:'license'},{label:'Safety Score',key:'safetyScore'},{label:'Status',key:'status'}]}>
+      columns={[{label:'ID',key:'id'},{label:'Name',key:'name'},{label:'License',key:'license'},{label:'Safety Score',key:'safetyScore'},{label:'Women Safety',key:'womenSafetyCertified'},{label:'Status',key:'status'}]}>
       {fs.out.map(d => (
         <tr key={d.id} className="text-slate-300 transition hover:bg-white/[0.03]">
           <td className="px-5 py-4 font-mono text-xs text-slate-500">{d.id}</td>
@@ -589,33 +629,48 @@ function DriverTable({ drivers }) {
               <span className="text-xs text-slate-400">{d.safetyScore}</span>
             </div>
           </td>
+          <td className="px-5 py-4">
+            {d.womenSafetyCertified
+              ? <SafetyBadge small />
+              : <span className="text-xs text-slate-600">—</span>}
+          </td>
           <td className="px-5 py-4"><Pill status={d.status} /></td>
         </tr>
       ))}
-      {fs.out.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-500">No drivers match.</td></tr>}
+      {fs.out.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-500">No drivers match.</td></tr>}
     </TableShell>
   )
 }
 
-function TripTable({ trips, vehicles, drivers, onComplete }) {
+function TripTable({ trips, vehicles, drivers, onComplete, onCancel }) {
   const nameOf = (id, list, key) => list.find(x => x.id === id)?.[key] || id
   return (
     <TableShell title="Trip Management" count={trips.length}
-      columns={['ID', 'Route', 'Driver', 'Vehicle', 'Cargo', 'Status', '']}>
+      columns={['ID', 'Route', 'Driver', 'Vehicle', 'Cargo', 'Status', 'Refund', '']}>
       {trips.map(t => (
         <tr key={t.id} className="text-slate-300 transition hover:bg-white/[0.03]">
           <td className="px-5 py-4 font-mono text-xs text-slate-500">{t.id}</td>
-          <td className="px-5 py-4 text-white">{t.source} <span className="text-slate-600">→</span> {t.destination}</td>
+          <td className="px-5 py-4">
+            <div className="flex items-center gap-2 text-white">{t.source} <span className="text-slate-600">→</span> {t.destination} {t.womenSafety && <SafetyBadge small />}</div>
+            {t.cancelReason && <div className="text-xs text-rose-300/70">Cancelled: {t.cancelReason}</div>}
+          </td>
           <td className="px-5 py-4">{nameOf(t.driverId, drivers, 'name')}</td>
           <td className="px-5 py-4 text-slate-400">{nameOf(t.vehicleId, vehicles, 'model')}</td>
           <td className="px-5 py-4">{t.weight} kg</td>
           <td className="px-5 py-4"><Pill status={t.status} /></td>
+          <td className="px-5 py-4">{t.refund ? <span className="text-amber-300">₹{t.refund.toLocaleString('en-IN')}</span> : '—'}</td>
           <td className="px-5 py-4">
             {t.status === 'Dispatched' && (
-              <button onClick={() => onComplete(t)}
-                className="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
-                Complete
-              </button>
+              <div className="flex gap-2">
+                <button onClick={() => onComplete(t)}
+                  className="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
+                  Complete
+                </button>
+                <button onClick={() => onCancel(t)}
+                  className="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-400/20 transition hover:bg-rose-400/10">
+                  Cancel
+                </button>
+              </div>
             )}
           </td>
         </tr>
@@ -628,9 +683,11 @@ function TripTable({ trips, vehicles, drivers, onComplete }) {
 /*  Dispatch modal — with business-rule validation                     */
 /* ------------------------------------------------------------------ */
 function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
-  const [form, setForm] = useState({ source: '', destination: '', vehicleId: '', driverId: '', weight: '', distance: '' })
+  const [form, setForm] = useState({ source: '', destination: '', vehicleId: '', driverId: '', weight: '', distance: '', womenSafety: false })
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const selectedVehicle = vehicles.find(v => v.id === form.vehicleId)
+  const selectedDriver = drivers.find(d => d.id === form.driverId)
+  const eligibleDrivers = form.womenSafety ? drivers.filter(d => d.womenSafetyCertified) : drivers
 
   const submit = (e) => {
     e.preventDefault()
@@ -642,6 +699,8 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
     if (selectedVehicle && w > selectedVehicle.capacity)
       return onError(`Cargo ${w}kg exceeds ${selectedVehicle.capacity}kg capacity`)
     if (!Number(form.distance) || Number(form.distance) <= 0) return onError('Enter planned distance')
+    if (form.womenSafety && !selectedDriver?.womenSafetyCertified)
+      return onError('Women Safety protocol requires a certified driver')
     onDispatch(form)
   }
 
@@ -681,12 +740,26 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
           </div>
 
           <div>
-            <label className={label}>Driver {drivers.length === 0 && <span className="text-rose-400">· none available</span>}</label>
+            <label className={label}>Driver {eligibleDrivers.length === 0 && <span className="text-rose-400">· none available</span>}</label>
             <select className={field} value={form.driverId} onChange={e => set('driverId', e.target.value)}>
               <option value="" className="bg-[#0d1017]">Select driver…</option>
-              {drivers.map(d => <option key={d.id} value={d.id} className="bg-[#0d1017]">{d.name} · safety {d.safetyScore}</option>)}
+              {eligibleDrivers.map(d => <option key={d.id} value={d.id} className="bg-[#0d1017]">{d.name} · safety {d.safetyScore}{d.womenSafetyCertified ? ' · WS✓' : ''}</option>)}
             </select>
           </div>
+
+          <button type="button" onClick={() => { set('womenSafety', !form.womenSafety); if (!form.womenSafety) set('driverId', '') }}
+            className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left transition ${form.womenSafety ? 'border-pink-400/40 bg-pink-400/10' : 'border-white/10 bg-white/5 hover:bg-white/[0.07]'}`}>
+            <span className="flex items-center gap-2">
+              <Icon.shield className={`h-4 w-4 ${form.womenSafety ? 'text-pink-300' : 'text-slate-400'}`} />
+              <span>
+                <span className={`block text-sm font-medium ${form.womenSafety ? 'text-pink-200' : 'text-white'}`}>Women Safety Protocol</span>
+                <span className="block text-xs text-slate-500">SOS + live tracking · certified drivers only</span>
+              </span>
+            </span>
+            <span className={`relative h-5 w-9 rounded-full transition ${form.womenSafety ? 'bg-pink-400' : 'bg-white/15'}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${form.womenSafety ? 'left-4' : 'left-0.5'}`} />
+            </span>
+          </button>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -899,6 +972,48 @@ function ExpenseModal({ vehicles, onClose, onAdd, onError }) {
           <button type="submit" className="flex-1 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">Save Expense</button>
         </div>
       </form>
+    </ModalShell>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Cancel trip + refund                                               */
+/* ------------------------------------------------------------------ */
+function CancelModal({ trip, refundPct, onClose, onConfirm }) {
+  const reasons = Object.keys(refundPct)
+  const [reason, setReason] = useState(reasons[0])
+  const pct = refundPct[reason] ?? 0.5
+  const refund = Math.round((trip.revenue || 0) * pct)
+  return (
+    <ModalShell title="Cancel Trip" subtitle={`${trip.id} · ${trip.source} → ${trip.destination}`} onClose={onClose}>
+      <div className="space-y-4">
+        <div className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-xs text-rose-200/80">
+          Cancelling restores the vehicle and driver to Available and issues a refund based on the reason.
+        </div>
+        <div>
+          <label className={labelCls}>Cancellation Reason</label>
+          <select className={fieldCls} value={reason} onChange={e => setReason(e.target.value)}>
+            {reasons.map(r => <option key={r} value={r} className="bg-[#0d1017]">{r} · {Math.round((refundPct[r]) * 100)}% refund</option>)}
+          </select>
+        </div>
+        <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Icon.refund className="h-4 w-4 text-amber-300" />
+            <span className="text-sm text-slate-300">Refund due</span>
+          </div>
+          <div className="text-right">
+            <p className="text-lg font-semibold text-amber-300">₹{refund.toLocaleString('en-IN')}</p>
+            <p className="text-[11px] text-slate-500">{Math.round(pct * 100)}% of ₹{(trip.revenue || 0).toLocaleString('en-IN')}</p>
+          </div>
+        </div>
+        <div className="flex gap-3 pt-1">
+          <button onClick={onClose} className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/10">Keep Trip</button>
+          <button onClick={() => onConfirm({ trip, reason })}
+            className="flex-1 rounded-xl bg-gradient-to-br from-rose-400 to-red-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.98]">
+            Cancel & Refund
+          </button>
+        </div>
+      </div>
     </ModalShell>
   )
 }

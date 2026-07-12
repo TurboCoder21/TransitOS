@@ -4,10 +4,10 @@ import React, { useState, useMemo } from 'react'
 /*  Mock data — seeds the local application state                      */
 /* ------------------------------------------------------------------ */
 const initialVehicles = [
-  { id: 'V-01', registration: 'MH-01-TR-4451', model: 'Tata Ace', type: 'Light Truck', capacity: 750, status: 'Available' },
-  { id: 'V-02', registration: 'MH-02-TR-9923', model: 'Mahindra Bolero', type: 'Pickup', capacity: 1200, status: 'Available' },
-  { id: 'V-03', registration: 'MH-04-TR-1188', model: 'Ashok Leyland Dost', type: 'Light Truck', capacity: 1500, status: 'On Trip' },
-  { id: 'V-04', registration: 'MH-01-TR-7732', model: 'Tata Intra', type: 'Light Truck', capacity: 1000, status: 'In Shop' },
+  { id: 'V-01', registration: 'MH-01-TR-4451', model: 'Tata Ace', type: 'Light Truck', capacity: 750, status: 'Available', acquisitionCost: 550000 },
+  { id: 'V-02', registration: 'MH-02-TR-9923', model: 'Mahindra Bolero', type: 'Pickup', capacity: 1200, status: 'Available', acquisitionCost: 980000 },
+  { id: 'V-03', registration: 'MH-04-TR-1188', model: 'Ashok Leyland Dost', type: 'Light Truck', capacity: 1500, status: 'On Trip', acquisitionCost: 820000 },
+  { id: 'V-04', registration: 'MH-01-TR-7732', model: 'Tata Intra', type: 'Light Truck', capacity: 1000, status: 'In Shop', acquisitionCost: 720000 },
 ]
 
 const initialDrivers = [
@@ -18,7 +18,9 @@ const initialDrivers = [
 ]
 
 const initialTrips = [
-  { id: 'T-1001', source: 'Andheri East', destination: 'Bandra Kurla Complex', vehicleId: 'V-03', driverId: 'D-03', weight: 1400, status: 'Dispatched' },
+  { id: 'T-1001', source: 'Andheri East', destination: 'Bandra Kurla Complex', vehicleId: 'V-03', driverId: 'D-03', weight: 1400, distance: 24, revenue: 6500, status: 'Dispatched' },
+  { id: 'T-1000', source: 'Vashi', destination: 'Thane', vehicleId: 'V-01', driverId: 'D-01', weight: 600, distance: 32, revenue: 5200, status: 'Completed' },
+  { id: 'T-0999', source: 'Panvel', destination: 'Andheri West', vehicleId: 'V-03', driverId: 'D-03', weight: 1300, distance: 41, revenue: 8800, status: 'Completed' },
 ]
 
 const initialMaintenance = [
@@ -65,6 +67,8 @@ const Icon = {
   bolt: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>,
   wrench: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M14.7 6.3a4 4 0 0 0-5.4 5l-6 6 2.4 2.4 6-6a4 4 0 0 0 5-5.4l-2.6 2.6-2-2z"/></svg>,
   fuel: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="3" width="9" height="18" rx="2"/><path d="M13 8h3l2 2v7a2 2 0 0 1-2 2"/><path d="M7 8h3"/></svg>,
+  chart: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6" rx="1"/><rect x="12" y="7" width="3" height="10" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>,
+  download: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>,
 }
 
 /* ------------------------------------------------------------------ */
@@ -131,12 +135,12 @@ export default function App() {
   const availVehicles = vehicles.filter(v => v.status === 'Available')
   const availDrivers = drivers.filter(d => d.status === 'Available')
 
-  const dispatchTrip = ({ source, destination, vehicleId, driverId, weight }) => {
+  const dispatchTrip = ({ source, destination, vehicleId, driverId, weight, distance }) => {
     setVehicles(vs => vs.map(v => v.id === vehicleId ? { ...v, status: 'On Trip' } : v))
     setDrivers(ds => ds.map(d => d.id === driverId ? { ...d, status: 'On Trip' } : d))
     const num = 1002 + trips.filter(t => t.id.startsWith('T-')).length
     setTrips(ts => [
-      { id: `T-${num}`, source, destination, vehicleId, driverId, weight: Number(weight), status: 'Dispatched' },
+      { id: `T-${num}`, source, destination, vehicleId, driverId, weight: Number(weight), distance: Number(distance) || 0, revenue: Math.round((Number(distance) || 0) * 210), status: 'Dispatched' },
       ...ts,
     ])
     setDispatchOpen(false)
@@ -186,6 +190,7 @@ export default function App() {
     { id: 'trips', label: 'Trips', icon: Icon.send },
     { id: 'maintenance', label: 'Maintenance', icon: Icon.wrench },
     { id: 'expenses', label: 'Fuel & Expenses', icon: Icon.fuel },
+    { id: 'reports', label: 'Reports', icon: Icon.chart },
   ]
 
   return (
@@ -270,6 +275,7 @@ export default function App() {
             {view === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} />}
             {view === 'maintenance' && <MaintenanceTable maintenance={maintenance} vehicles={vehicles} onClose={closeMaintenance} />}
             {view === 'expenses' && <ExpenseView expenses={expenses} maintenance={maintenance} vehicles={vehicles} />}
+            {view === 'reports' && <ReportsView vehicles={vehicles} drivers={drivers} trips={trips} expenses={expenses} maintenance={maintenance} onExport={(m) => flash(m)} />}
           </div>
         </main>
       </div>
@@ -492,7 +498,7 @@ function TripTable({ trips, vehicles, drivers, onComplete }) {
 /*  Dispatch modal — with business-rule validation                     */
 /* ------------------------------------------------------------------ */
 function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
-  const [form, setForm] = useState({ source: '', destination: '', vehicleId: '', driverId: '', weight: '' })
+  const [form, setForm] = useState({ source: '', destination: '', vehicleId: '', driverId: '', weight: '', distance: '' })
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const selectedVehicle = vehicles.find(v => v.id === form.vehicleId)
 
@@ -505,6 +511,7 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
     if (!w || w <= 0) return onError('Enter a valid cargo weight')
     if (selectedVehicle && w > selectedVehicle.capacity)
       return onError(`Cargo ${w}kg exceeds ${selectedVehicle.capacity}kg capacity`)
+    if (!Number(form.distance) || Number(form.distance) <= 0) return onError('Enter planned distance')
     onDispatch(form)
   }
 
@@ -551,12 +558,18 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
             </select>
           </div>
 
-          <div>
-            <label className={label}>
-              Cargo Weight (kg)
-              {selectedVehicle && <span className="text-slate-500"> · max {selectedVehicle.capacity}kg</span>}
-            </label>
-            <input type="number" className={field} placeholder="e.g. 450" value={form.weight} onChange={e => set('weight', e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={label}>
+                Cargo Weight (kg)
+                {selectedVehicle && <span className="text-slate-500"> · max {selectedVehicle.capacity}kg</span>}
+              </label>
+              <input type="number" className={field} placeholder="e.g. 450" value={form.weight} onChange={e => set('weight', e.target.value)} />
+            </div>
+            <div>
+              <label className={label}>Planned Distance (km)</label>
+              <input type="number" className={field} placeholder="e.g. 30" value={form.distance} onChange={e => set('distance', e.target.value)} />
+            </div>
           </div>
 
           <div className="flex gap-3 pt-2">
@@ -757,5 +770,114 @@ function ExpenseModal({ vehicles, onClose, onAdd, onError }) {
         </div>
       </form>
     </ModalShell>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Reports & Analytics                                                */
+/* ------------------------------------------------------------------ */
+function downloadCSV(filename, rows) {
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const csv = rows.map(r => r.map(esc).join(',')).join('\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+  const a = document.createElement('a')
+  a.href = url; a.download = filename; a.click()
+  URL.revokeObjectURL(url)
+}
+
+function BarChart({ data, unit = '', accent = 'from-sky-400 to-indigo-500' }) {
+  const max = Math.max(...data.map(d => Math.abs(d.value)), 1)
+  return (
+    <div className="space-y-3">
+      {data.map(d => (
+        <div key={d.label}>
+          <div className="mb-1 flex items-center justify-between text-xs">
+            <span className="text-slate-400">{d.label}</span>
+            <span className="font-medium text-white">{d.display ?? `${d.value}${unit}`}</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/5">
+            <div className={`h-full rounded-full bg-gradient-to-r ${d.value < 0 ? 'from-rose-400 to-rose-500' : accent} transition-all duration-500`}
+              style={{ width: `${Math.max((Math.abs(d.value) / max) * 100, 3)}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ReportsView({ vehicles, drivers, trips, expenses, maintenance, onExport }) {
+  const rows = useMemo(() => vehicles.map(v => {
+    const vTrips = trips.filter(t => t.vehicleId === v.id)
+    const distance = vTrips.reduce((s, t) => s + (t.distance || 0), 0)
+    const revenue = vTrips.reduce((s, t) => s + (t.revenue || 0), 0)
+    const fuelLiters = expenses.filter(e => e.vehicleId === v.id && e.type === 'Fuel').reduce((s, e) => s + (e.liters || 0), 0)
+    const fuelCost = expenses.filter(e => e.vehicleId === v.id && e.type === 'Fuel').reduce((s, e) => s + e.cost, 0)
+    const otherCost = expenses.filter(e => e.vehicleId === v.id && e.type !== 'Fuel').reduce((s, e) => s + e.cost, 0)
+    const maintCost = maintenance.filter(m => m.vehicleId === v.id).reduce((s, m) => s + m.cost, 0)
+    const opCost = fuelCost + maintCost + otherCost
+    const efficiency = fuelLiters ? distance / fuelLiters : 0
+    const roi = v.acquisitionCost ? ((revenue - (maintCost + fuelCost)) / v.acquisitionCost) * 100 : 0
+    return { ...v, distance, revenue, fuelLiters, fuelCost, maintCost, otherCost, opCost, efficiency, roi }
+  }), [vehicles, trips, expenses, maintenance])
+
+  const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
+  const fleetUtil = vehicles.length ? Math.round((vehicles.filter(v => v.status === 'On Trip').length / vehicles.length) * 100) : 0
+  const totalOp = rows.reduce((s, r) => s + r.opCost, 0)
+  const totalRev = rows.reduce((s, r) => s + r.revenue, 0)
+
+  const exportRows = () => {
+    downloadCSV('transitops-fleet-report.csv', [
+      ['Vehicle', 'Registration', 'Distance (km)', 'Fuel (L)', 'Fuel Cost', 'Maintenance', 'Other', 'Operational Cost', 'Revenue', 'Fuel Efficiency (km/L)', 'ROI (%)'],
+      ...rows.map(r => [r.model, r.registration, r.distance, r.fuelLiters, r.fuelCost, r.maintCost, r.otherCost, r.opCost, r.revenue, r.efficiency.toFixed(2), r.roi.toFixed(1)]),
+    ])
+    onExport('Fleet report exported as CSV')
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-slate-400">Analytics computed live from trips, fuel logs and maintenance.</p>
+        <button onClick={exportRows}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-400/10">
+          <Icon.download className="h-4 w-4" /> Export CSV
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi icon={Icon.gauge} label="Fleet Utilization" value={`${fleetUtil}%`} sub="Vehicles on trip" accent="bg-indigo-500" />
+        <Kpi icon={Icon.chart} label="Total Revenue" value={inr(totalRev)} sub="All trips" accent="bg-emerald-500" />
+        <Kpi icon={Icon.fuel} label="Operational Cost" value={inr(totalOp)} sub="Fuel + Maint + Other" accent="bg-amber-500" />
+        <Kpi icon={Icon.bolt} label="Net Margin" value={inr(totalRev - totalOp)} sub={`${totalRev ? Math.round(((totalRev - totalOp) / totalRev) * 100) : 0}% of revenue`} accent="bg-sky-500" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Glass className="p-5">
+          <h2 className="mb-4 text-sm font-semibold text-white">Fuel Efficiency <span className="text-slate-500 font-normal">(km / L)</span></h2>
+          <BarChart accent="from-sky-400 to-cyan-400"
+            data={rows.map(r => ({ label: r.model, value: Number(r.efficiency.toFixed(2)), display: r.fuelLiters ? `${r.efficiency.toFixed(1)} km/L` : 'no fuel data' }))} />
+        </Glass>
+
+        <Glass className="p-5">
+          <h2 className="mb-4 text-sm font-semibold text-white">Vehicle ROI <span className="text-slate-500 font-normal">(Revenue − Costs) / Acquisition</span></h2>
+          <BarChart accent="from-emerald-400 to-teal-400"
+            data={rows.map(r => ({ label: r.model, value: Number(r.roi.toFixed(1)), display: `${r.roi.toFixed(1)}%` }))} />
+        </Glass>
+      </div>
+
+      <TableShell title="Fleet Performance Report" count={rows.length}
+        columns={['Vehicle', 'Distance', 'Fuel', 'Op. Cost', 'Revenue', 'Efficiency', 'ROI']}>
+        {rows.map(r => (
+          <tr key={r.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+            <td className="px-5 py-4 font-medium text-white">{r.model}</td>
+            <td className="px-5 py-4">{r.distance} km</td>
+            <td className="px-5 py-4 text-slate-400">{r.fuelLiters ? `${r.fuelLiters} L` : '—'}</td>
+            <td className="px-5 py-4">{inr(r.opCost)}</td>
+            <td className="px-5 py-4">{inr(r.revenue)}</td>
+            <td className="px-5 py-4">{r.fuelLiters ? `${r.efficiency.toFixed(1)} km/L` : '—'}</td>
+            <td className={`px-5 py-4 font-semibold ${r.roi < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{r.roi.toFixed(1)}%</td>
+          </tr>
+        ))}
+      </TableShell>
+    </div>
   )
 }

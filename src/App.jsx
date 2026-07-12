@@ -15,12 +15,12 @@ const initialVehicles = [
 ]
 
 const initialDrivers = [
-  { id: 'D-01', name: 'Ramesh Kumar', license: 'MH-DL-2018-001', safetyScore: 98, gender: 'M', womenSafetyCertified: true, status: 'Available' },
-  { id: 'D-02', name: 'Suresh Singh', license: 'MH-DL-2019-042', safetyScore: 92, gender: 'M', womenSafetyCertified: false, status: 'Available' },
-  { id: 'D-03', name: 'Amit Patel', license: 'MH-DL-2015-112', safetyScore: 100, gender: 'M', womenSafetyCertified: true, status: 'On Trip' },
-  { id: 'D-04', name: 'Vikram Desai', license: 'MH-DL-2021-088', safetyScore: 85, gender: 'M', womenSafetyCertified: false, status: 'Suspended' },
-  { id: 'D-05', name: 'Priya Sharma', license: 'MH-DL-2020-311', safetyScore: 97, gender: 'F', womenSafetyCertified: true, status: 'Available' },
-  { id: 'D-06', name: 'Anjali Nair', license: 'MH-DL-2022-204', safetyScore: 94, gender: 'F', womenSafetyCertified: true, status: 'Available' },
+  { id: 'D-01', name: 'Ramesh Kumar', license: 'MH-DL-2018-001', category: 'HMV', licenseExpiry: '2027-03-15', contact: '+91 98200 11223', safetyScore: 98, gender: 'M', womenSafetyCertified: true, status: 'Available' },
+  { id: 'D-02', name: 'Suresh Singh', license: 'MH-DL-2019-042', category: 'LMV', licenseExpiry: '2026-08-02', contact: '+91 98200 44556', safetyScore: 92, gender: 'M', womenSafetyCertified: false, status: 'Available' },
+  { id: 'D-03', name: 'Amit Patel', license: 'MH-DL-2015-112', category: 'HMV', licenseExpiry: '2028-11-20', contact: '+91 98200 77889', safetyScore: 100, gender: 'M', womenSafetyCertified: true, status: 'On Trip' },
+  { id: 'D-04', name: 'Vikram Desai', license: 'MH-DL-2021-088', category: 'LMV', licenseExpiry: '2026-05-30', contact: '+91 98200 33221', safetyScore: 85, gender: 'M', womenSafetyCertified: false, status: 'Suspended' },
+  { id: 'D-05', name: 'Priya Sharma', license: 'MH-DL-2020-311', category: 'HMV', licenseExpiry: '2027-09-10', contact: '+91 98200 66778', safetyScore: 97, gender: 'F', womenSafetyCertified: true, status: 'Available' },
+  { id: 'D-06', name: 'Anjali Nair', license: 'MH-DL-2022-204', category: 'LMV', licenseExpiry: '2026-07-28', contact: '+91 98200 99001', safetyScore: 94, gender: 'F', womenSafetyCertified: true, status: 'Available' },
 ]
 
 const initialTrips = [
@@ -115,6 +115,25 @@ const STATUS = {
   Dispatched: { dot: 'bg-sky-400',     text: 'text-sky-300',     ring: 'ring-sky-400/30',     chip: 'bg-sky-400/10' },
 }
 
+/* ------------------------------------------------------------------ */
+/*  Auth & Role-Based Access Control                                   */
+/* ------------------------------------------------------------------ */
+const ROLES = {
+  'Fleet Manager':    { email: 'manager@transitops.in',  allow: 'ALL' },
+  'Driver':           { email: 'driver@transitops.in',   allow: ['dashboard', 'vehicles', 'drivers', 'trips', 'mesh', 'ticketing'] },
+  'Safety Officer':   { email: 'safety@transitops.in',   allow: ['dashboard', 'drivers', 'compliance', 'trips'] },
+  'Financial Analyst':{ email: 'finance@transitops.in',  allow: ['dashboard', 'expenses', 'reports', 'settlement'] },
+}
+const DEMO_PASSWORD = 'transit'
+
+const TODAY = new Date('2026-07-12T00:00:00')
+function licenseState(expiry) {
+  const days = Math.ceil((new Date(expiry) - TODAY) / 86400000)
+  if (days < 0) return { label: 'Expired', days, tone: 'text-rose-300', dot: 'bg-rose-400', chip: 'bg-rose-400/10 ring-rose-400/30' }
+  if (days <= 30) return { label: `${days}d left`, days, tone: 'text-amber-300', dot: 'bg-amber-400', chip: 'bg-amber-400/10 ring-amber-400/30' }
+  return { label: 'Valid', days, tone: 'text-emerald-300', dot: 'bg-emerald-400', chip: 'bg-emerald-400/10 ring-emerald-400/30' }
+}
+
 function Pill({ status }) {
   const s = STATUS[status] || STATUS.Available
   return (
@@ -203,6 +222,85 @@ function Kpi({ icon: I, label, value, sub, accent }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Login — email/password with RBAC role selection                    */
+/* ------------------------------------------------------------------ */
+function Login({ onLogin }) {
+  const roleNames = Object.keys(ROLES)
+  const [role, setRole] = useState('Fleet Manager')
+  const [email, setEmail] = useState(ROLES['Fleet Manager'].email)
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState('')
+
+  const pick = (r) => { setRole(r); setEmail(ROLES[r].email); setErr('') }
+  const submit = (e) => {
+    e.preventDefault()
+    if (password !== DEMO_PASSWORD) return setErr('Incorrect password. Demo password: transit')
+    onLogin({ role, email })
+  }
+
+  const field = 'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-sky-400/50 focus:bg-white/[0.07] focus:ring-2 focus:ring-sky-400/20'
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[#07090e] font-sans text-slate-200 antialiased">
+      <div className="pointer-events-none fixed inset-0">
+        <div className="absolute -top-32 -left-24 h-96 w-96 rounded-full bg-sky-500/15 blur-[120px]" />
+        <div className="absolute bottom-0 -right-24 h-96 w-96 rounded-full bg-indigo-500/15 blur-[120px]" />
+        <div className="absolute top-1/2 left-1/3 h-80 w-80 rounded-full bg-cyan-500/10 blur-[120px]" />
+      </div>
+
+      <div className="relative flex min-h-screen items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-lg shadow-sky-500/25">
+              <Icon.bolt className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-white">TransitOps</h1>
+              <p className="text-xs text-slate-500">by TransitOS · Smart Transport Operations</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-xl shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)]">
+            <h2 className="text-lg font-semibold text-white">Sign in</h2>
+            <p className="mb-5 text-xs text-slate-500">Role-based access · pick a role to preview its workspace</p>
+
+            <div className="mb-5 grid grid-cols-2 gap-2">
+              {roleNames.map(r => (
+                <button key={r} onClick={() => pick(r)}
+                  className={`rounded-xl border px-3 py-2.5 text-left text-xs font-medium transition ${role === r ? 'border-sky-400/40 bg-sky-400/10 text-white' : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10'}`}>
+                  {r}
+                  <span className="block text-[10px] font-normal text-slate-500">{ROLES[r].allow === 'ALL' ? 'Full access' : `${ROLES[r].allow.length} modules`}</span>
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={submit} className="space-y-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-400">Email</label>
+                <input className={field} value={email} onChange={e => setEmail(e.target.value)} />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-400">Password</label>
+                <input type="password" className={field} placeholder="transit" value={password} onChange={e => setPassword(e.target.value)} />
+              </div>
+              {err && <p className="text-xs text-rose-300">{err}</p>}
+              <button type="submit" className="w-full rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">
+                Sign in as {role}
+              </button>
+              <button type="button" onClick={() => { setPassword(DEMO_PASSWORD); onLogin({ role, email }) }}
+                className="w-full rounded-xl border border-white/10 bg-white/5 py-2 text-xs font-medium text-slate-400 transition hover:bg-white/10">
+                Quick demo login (skip password)
+              </button>
+            </form>
+          </div>
+          <p className="mt-4 text-center text-[11px] text-slate-600">Demo password: <span className="text-slate-400">transit</span> · Only authenticated users can access the platform</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /*  App                                                                */
 /* ------------------------------------------------------------------ */
 export default function App() {
@@ -218,6 +316,7 @@ export default function App() {
   const [cancelTarget, setCancelTarget] = useState(null)
   const [tickets, setTickets] = useState(initialTickets)
   const [simOn, setSimOn] = useState(false)
+  const [auth, setAuth] = useState(null) // { role, email }
   const [toast, setToast] = useState(null)
 
   const flash = (msg, tone = 'ok') => {
@@ -326,11 +425,18 @@ export default function App() {
     return () => clearInterval(iv)
   }, [simOn])
 
+  if (!auth) return <Login onLogin={(a) => { setAuth(a); setView('dashboard'); flash(`Signed in as ${a.role}`) }} />
+
+  const allow = ROLES[auth.role].allow
+  const canSee = (id) => allow === 'ALL' || allow.includes(id)
+  const activeView = canSee(view) ? view : 'dashboard'
+
   const navGroups = [
     { title: 'Fleet Operations', items: [
       { id: 'dashboard', label: 'Dashboard', icon: Icon.grid },
       { id: 'vehicles', label: 'Vehicles', icon: Icon.truck },
       { id: 'drivers', label: 'Drivers', icon: Icon.users },
+      { id: 'compliance', label: 'Compliance', icon: Icon.shield },
       { id: 'trips', label: 'Trips', icon: Icon.send },
       { id: 'maintenance', label: 'Maintenance', icon: Icon.wrench },
       { id: 'expenses', label: 'Fuel & Expenses', icon: Icon.fuel },
@@ -366,12 +472,12 @@ export default function App() {
           </div>
 
           <nav className="mt-7 space-y-5 overflow-y-auto pr-1">
-            {navGroups.map(g => (
+            {navGroups.map(g => ({ ...g, items: g.items.filter(n => canSee(n.id)) })).filter(g => g.items.length).map(g => (
               <div key={g.title}>
                 <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-600">{g.title}</p>
                 <div className="space-y-1">
                   {g.items.map(n => {
-                    const active = view === n.id
+                    const active = activeView === n.id
                     return (
                       <button key={n.id} onClick={() => setView(n.id)}
                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
@@ -386,7 +492,7 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="mt-auto">
+          <div className="mt-auto space-y-2">
             <Glass className="p-3">
               <p className="text-[11px] text-slate-400">Optimistic Offline Validation</p>
               <div className="mt-2 flex items-center gap-2">
@@ -394,6 +500,14 @@ export default function App() {
                 <p className="text-xs text-slate-300">Synced · 0 pending txns</p>
               </div>
             </Glass>
+            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-white">{auth.role}</p>
+                <p className="truncate text-[10px] text-slate-500">{auth.email}</p>
+              </div>
+              <button onClick={() => { setAuth(null); setSimOn(false) }}
+                className="shrink-0 rounded-lg bg-white/5 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 ring-1 ring-white/10 transition hover:bg-rose-400/10">Logout</button>
+            </div>
           </div>
         </aside>
 
@@ -403,7 +517,7 @@ export default function App() {
           <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/5 bg-[#07090e]/70 px-6 py-4 backdrop-blur-xl">
             <div className="flex items-center gap-3">
               <div>
-                <h1 className="text-lg font-semibold tracking-tight text-white capitalize">{view}</h1>
+                <h1 className="text-lg font-semibold tracking-tight text-white capitalize">{activeView}</h1>
                 <p className="text-xs text-slate-500">Mumbai Fleet · BEST · Metro · Suburban</p>
               </div>
               <span className="hidden items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30 sm:inline-flex">
@@ -412,36 +526,39 @@ export default function App() {
               </span>
             </div>
             <div className="flex items-center gap-2.5">
-              {view === 'maintenance' && (
+              {activeView === 'maintenance' && (
                 <button onClick={() => setMaintOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10">
                   <Icon.wrench className="h-4 w-4" /> Log Maintenance
                 </button>
               )}
-              {view === 'expenses' && (
+              {activeView === 'expenses' && (
                 <button onClick={() => setExpenseOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-400/10">
                   <Icon.fuel className="h-4 w-4" /> Add Expense
                 </button>
               )}
-              <button onClick={() => setDispatchOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">
-                <Icon.send className="h-4 w-4" /> Dispatch Trip
-              </button>
+              {canSee('trips') && (
+                <button onClick={() => setDispatchOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">
+                  <Icon.send className="h-4 w-4" /> Dispatch Trip
+                </button>
+              )}
             </div>
           </header>
 
           <div className="px-6 py-6">
-            {view === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
-            {view === 'vehicles' && <VehicleTable vehicles={vehicles} />}
-            {view === 'drivers' && <DriverTable drivers={drivers} />}
-            {view === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
-            {view === 'maintenance' && <MaintenanceTable maintenance={maintenance} vehicles={vehicles} onClose={closeMaintenance} />}
-            {view === 'expenses' && <ExpenseView expenses={expenses} maintenance={maintenance} vehicles={vehicles} />}
-            {view === 'reports' && <ReportsView vehicles={vehicles} drivers={drivers} trips={trips} expenses={expenses} maintenance={maintenance} onExport={(m) => flash(m)} />}
-            {view === 'mesh' && <MobilityMesh tickets={tickets} simOn={simOn} setSimOn={setSimOn} onReset={() => { setTickets([]); flash('Ledger reset') }} />}
-            {view === 'ticketing' && <TicketingView onBook={(p) => { const t = bookTicket(p); if (t) flash(`Ticket issued · ${t.hash.slice(0, 10)}… · ₹${t.fare.toFixed(0)}`) }} tickets={tickets} />}
-            {view === 'settlement' && <SettlementView tickets={tickets} onExport={(m) => flash(m)} />}
+            {activeView === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
+            {activeView === 'vehicles' && <VehicleTable vehicles={vehicles} />}
+            {activeView === 'drivers' && <DriverTable drivers={drivers} />}
+            {activeView === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
+            {activeView === 'maintenance' && <MaintenanceTable maintenance={maintenance} vehicles={vehicles} onClose={closeMaintenance} />}
+            {activeView === 'expenses' && <ExpenseView expenses={expenses} maintenance={maintenance} vehicles={vehicles} />}
+            {activeView === 'compliance' && <ComplianceView drivers={drivers} onRemind={(m) => flash(m)} />}
+            {activeView === 'reports' && <ReportsView vehicles={vehicles} drivers={drivers} trips={trips} expenses={expenses} maintenance={maintenance} onExport={(m) => flash(m)} />}
+            {activeView === 'mesh' && <MobilityMesh tickets={tickets} simOn={simOn} setSimOn={setSimOn} onReset={() => { setTickets([]); flash('Ledger reset') }} />}
+            {activeView === 'ticketing' && <TicketingView onBook={(p) => { const t = bookTicket(p); if (t) flash(`Ticket issued · ${t.hash.slice(0, 10)}… · ₹${t.fare.toFixed(0)}`) }} tickets={tickets} />}
+            {activeView === 'settlement' && <SettlementView tickets={tickets} onExport={(m) => flash(m)} />}
           </div>
         </main>
       </div>
@@ -727,12 +844,20 @@ function DriverTable({ drivers }) {
       sortKey={fs.sortKey} sortDir={fs.sortDir} onSort={fs.onSort}
       toolbar={<Toolbar search={fs.search} setSearch={fs.setSearch} filter={fs.filter} setFilter={fs.setFilter}
         filterOptions={['Available', 'On Trip', 'Off Duty', 'Suspended']} placeholder="Search drivers…" />}
-      columns={[{label:'ID',key:'id'},{label:'Name',key:'name'},{label:'License',key:'license'},{label:'Safety Score',key:'safetyScore'},{label:'Women Safety',key:'womenSafetyCertified'},{label:'Status',key:'status'}]}>
+      columns={[{label:'ID',key:'id'},{label:'Name',key:'name'},{label:'License',key:'license'},{label:'Expiry',key:'licenseExpiry'},{label:'Safety',key:'safetyScore'},{label:'Women Safety',key:'womenSafetyCertified'},{label:'Status',key:'status'}]}>
       {fs.out.map(d => (
         <tr key={d.id} className="text-slate-300 transition hover:bg-white/[0.03]">
           <td className="px-5 py-4 font-mono text-xs text-slate-500">{d.id}</td>
           <td className="px-5 py-4 font-medium text-white">{d.name}</td>
-          <td className="px-5 py-4 font-mono text-xs text-slate-400">{d.license}</td>
+          <td className="px-5 py-4 font-mono text-xs text-slate-400">{d.license}<div className="text-[10px] text-slate-600">{d.category}</div></td>
+          <td className="px-5 py-4">
+            {(() => { const l = licenseState(d.licenseExpiry); return (
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${l.chip} ${l.tone}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${l.dot}`} /> {l.label}
+              </span>
+            )})()}
+            <div className="mt-0.5 text-[10px] text-slate-600">{d.licenseExpiry}</div>
+          </td>
           <td className="px-5 py-4">
             <div className="flex items-center gap-2">
               <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/5">
@@ -749,7 +874,7 @@ function DriverTable({ drivers }) {
           <td className="px-5 py-4"><Pill status={d.status} /></td>
         </tr>
       ))}
-      {fs.out.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-500">No drivers match.</td></tr>}
+      {fs.out.length === 0 && <tr><td colSpan={7} className="px-5 py-8 text-center text-sm text-slate-500">No drivers match.</td></tr>}
     </TableShell>
   )
 }
@@ -813,6 +938,8 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
     if (!Number(form.distance) || Number(form.distance) <= 0) return onError('Enter planned distance')
     if (form.womenSafety && !selectedDriver?.womenSafetyCertified)
       return onError('Women Safety protocol requires a certified driver')
+    if (selectedDriver && licenseState(selectedDriver.licenseExpiry).days < 0)
+      return onError(`${selectedDriver.name}'s license has expired — cannot dispatch`)
     onDispatch(form)
   }
 
@@ -1232,6 +1359,80 @@ function ReportsView({ vehicles, drivers, trips, expenses, maintenance, onExport
             <td className="px-5 py-4">{inr(r.revenue)}</td>
             <td className="px-5 py-4">{r.fuelLiters ? `${r.efficiency.toFixed(1)} km/L` : '—'}</td>
             <td className={`px-5 py-4 font-semibold ${r.roi < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{r.roi.toFixed(1)}%</td>
+          </tr>
+        ))}
+      </TableShell>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Compliance — Safety Officer: license validity & reminders          */
+/* ------------------------------------------------------------------ */
+function ComplianceView({ drivers, onRemind }) {
+  const rows = drivers.map(d => ({ ...d, lic: licenseState(d.licenseExpiry) })).sort((a, b) => a.lic.days - b.lic.days)
+  const expired = rows.filter(r => r.lic.days < 0)
+  const soon = rows.filter(r => r.lic.days >= 0 && r.lic.days <= 30)
+  const certified = drivers.filter(d => d.womenSafetyCertified).length
+  const avgSafety = drivers.length ? Math.round(drivers.reduce((s, d) => s + d.safetyScore, 0) / drivers.length) : 0
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Kpi icon={Icon.shield} label="Expired Licenses" value={expired.length} sub="Blocked from dispatch" accent="bg-rose-500" />
+        <Kpi icon={Icon.refund} label="Expiring ≤ 30 days" value={soon.length} sub="Action needed" accent="bg-amber-500" />
+        <Kpi icon={Icon.users} label="Women-Safety Certified" value={`${certified}/${drivers.length}`} sub="Drivers" accent="bg-pink-500" />
+        <Kpi icon={Icon.gauge} label="Avg Safety Score" value={avgSafety} sub="Fleet-wide" accent="bg-emerald-500" />
+      </div>
+
+      {(expired.length > 0 || soon.length > 0) && (
+        <Glass className="p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-white">License Renewal Reminders</h2>
+            <button onClick={() => onRemind(`Renewal emails queued for ${expired.length + soon.length} driver(s)`)}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-400/10">
+              ✉️ Email all flagged
+            </button>
+          </div>
+          <div className="space-y-2">
+            {[...expired, ...soon].map(r => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+                <div>
+                  <p className="text-sm font-medium text-white">{r.name} <span className="text-xs text-slate-500">· {r.license} · {r.contact}</span></p>
+                  <p className="text-xs text-slate-500">Expires {r.licenseExpiry}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${r.lic.chip} ${r.lic.tone}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${r.lic.dot}`} /> {r.lic.days < 0 ? `Expired ${-r.lic.days}d ago` : r.lic.label}
+                  </span>
+                  <button onClick={() => onRemind(`Reminder sent to ${r.name}`)}
+                    className="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300 ring-1 ring-white/10 transition hover:bg-white/10">Remind</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Glass>
+      )}
+
+      <TableShell title="Driver Compliance Register" count={rows.length}
+        columns={['Driver', 'Category', 'License Expiry', 'Status', 'Women Safety', 'Dispatch Eligible']}>
+        {rows.map(r => (
+          <tr key={r.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+            <td className="px-5 py-4 font-medium text-white">{r.name}<div className="text-xs text-slate-500">{r.contact}</div></td>
+            <td className="px-5 py-4 text-slate-400">{r.category}</td>
+            <td className="px-5 py-4">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${r.lic.chip} ${r.lic.tone}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${r.lic.dot}`} /> {r.lic.label}
+              </span>
+              <div className="mt-0.5 text-[10px] text-slate-600">{r.licenseExpiry}</div>
+            </td>
+            <td className="px-5 py-4"><Pill status={r.status} /></td>
+            <td className="px-5 py-4">{r.womenSafetyCertified ? <SafetyBadge small /> : <span className="text-xs text-slate-600">—</span>}</td>
+            <td className="px-5 py-4">
+              {r.lic.days < 0 || r.status === 'Suspended'
+                ? <span className="text-xs font-medium text-rose-300">Blocked</span>
+                : <span className="text-xs font-medium text-emerald-300">Eligible</span>}
+            </td>
           </tr>
         ))}
       </TableShell>

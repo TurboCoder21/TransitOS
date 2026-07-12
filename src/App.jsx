@@ -4,10 +4,14 @@ import React, { useState, useMemo } from 'react'
 /*  Mock data — seeds the local application state                      */
 /* ------------------------------------------------------------------ */
 const initialVehicles = [
-  { id: 'V-01', registration: 'MH-01-TR-4451', model: 'Tata Ace', type: 'Light Truck', capacity: 750, status: 'Available', acquisitionCost: 550000 },
-  { id: 'V-02', registration: 'MH-02-TR-9923', model: 'Mahindra Bolero', type: 'Pickup', capacity: 1200, status: 'Available', acquisitionCost: 980000 },
-  { id: 'V-03', registration: 'MH-04-TR-1188', model: 'Ashok Leyland Dost', type: 'Light Truck', capacity: 1500, status: 'On Trip', acquisitionCost: 820000 },
-  { id: 'V-04', registration: 'MH-01-TR-7732', model: 'Tata Intra', type: 'Light Truck', capacity: 1000, status: 'In Shop', acquisitionCost: 720000 },
+  { id: 'V-01', registration: 'MH-01-TR-4451', model: 'Tata Ace', type: 'Light Truck', mode: 'Road', capacity: 750, status: 'Available', acquisitionCost: 550000 },
+  { id: 'V-02', registration: 'MH-02-TR-9923', model: 'Mahindra Bolero', type: 'Pickup', mode: 'Road', capacity: 1200, status: 'Available', acquisitionCost: 980000 },
+  { id: 'V-03', registration: 'MH-04-TR-1188', model: 'Ashok Leyland Dost', type: 'Light Truck', mode: 'Road', capacity: 1500, status: 'On Trip', acquisitionCost: 820000 },
+  { id: 'V-04', registration: 'MH-01-TR-7732', model: 'Tata Intra', type: 'Light Truck', mode: 'Road', capacity: 1000, status: 'In Shop', acquisitionCost: 720000 },
+  { id: 'V-05', registration: 'MH-01-BUS-3390', model: 'BEST Ashok Leyland', type: 'City Bus', mode: 'Bus', capacity: 6800, status: 'Available', acquisitionCost: 4500000 },
+  { id: 'V-06', registration: 'MMRDA-METRO-07', model: 'Metro Line-3 Rake', type: 'Metro Rake', mode: 'Rail', capacity: 28000, status: 'On Trip', acquisitionCost: 62000000 },
+  { id: 'V-07', registration: 'CR-LOCAL-2214', model: 'Suburban EMU Rake', type: 'Suburban Rake', mode: 'Rail', capacity: 45000, status: 'Available', acquisitionCost: 48000000 },
+  { id: 'V-08', registration: 'VT-AIR-ATR72', model: 'Regional ATR-72', mode: 'Air', type: 'Turboprop', capacity: 7500, status: 'In Shop', acquisitionCost: 190000000 },
 ]
 
 const initialDrivers = [
@@ -69,6 +73,25 @@ const Icon = {
   fuel: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="3" width="9" height="18" rx="2"/><path d="M13 8h3l2 2v7a2 2 0 0 1-2 2"/><path d="M7 8h3"/></svg>,
   chart: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6" rx="1"/><rect x="12" y="7" width="3" height="10" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>,
   download: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>,
+  bus: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16"/><path d="M7 17v2"/><path d="M17 17v2"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>,
+  train: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14"/><path d="m7 20 2-3"/><path d="m17 20-2-3"/><circle cx="9" cy="13" r=".6"/><circle cx="15" cy="13" r=".6"/></svg>,
+  plane: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10.2 3.3a1.4 1.4 0 0 1 2.6 0l1.6 6.1 6 3.4-.7 2-6-1.4-1.4 4 1.7 1.5-.6 1.4-2.9-1-2.9 1-.6-1.4 1.7-1.5-1.4-4-6 1.4-.7-2 6-3.4z"/></svg>,
+}
+
+const MODE = {
+  Road: { icon: Icon.truck, text: 'text-slate-300', chip: 'bg-white/5' },
+  Bus:  { icon: Icon.bus,   text: 'text-amber-200', chip: 'bg-amber-400/10' },
+  Rail: { icon: Icon.train, text: 'text-sky-200',   chip: 'bg-sky-400/10' },
+  Air:  { icon: Icon.plane, text: 'text-indigo-200', chip: 'bg-indigo-400/10' },
+}
+
+function ModeBadge({ mode }) {
+  const m = MODE[mode] || MODE.Road
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${m.chip} ${m.text}`}>
+      <m.icon className="h-3.5 w-3.5" /> {mode}
+    </span>
+  )
 }
 
 /* ------------------------------------------------------------------ */
@@ -346,16 +369,24 @@ function Dashboard({ kpis, vehicles, trips, drivers, onComplete }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* fleet snapshot */}
         <Glass className="lg:col-span-2 p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Fleet Snapshot</h2>
-            <span className="text-xs text-slate-500">{vehicles.length} vehicles</span>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-white">Multi-Modal Fleet</h2>
+            <div className="flex items-center gap-1.5">
+              {['Road', 'Bus', 'Rail', 'Air'].map(m => {
+                const n = vehicles.filter(v => v.mode === m).length
+                return n ? <span key={m} className="inline-flex items-center gap-1"><ModeBadge mode={m} /><span className="text-xs text-slate-500">{n}</span></span> : null
+              })}
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {vehicles.map(v => (
               <div key={v.id} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-white">{v.model}</p>
-                  <p className="text-xs text-slate-500">{v.registration} · {v.capacity} kg</p>
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-medium text-white">{v.model}</p>
+                    <ModeBadge mode={v.mode} />
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">{v.registration} · {v.capacity.toLocaleString('en-IN')} kg</p>
                 </div>
                 <Pill status={v.status} />
               </div>
@@ -500,20 +531,35 @@ function useFilterSort(rows, { fields, statusKey = 'status', defaultSort }) {
 }
 
 function VehicleTable({ vehicles }) {
-  const fs = useFilterSort(vehicles, { fields: ['id', 'registration', 'model', 'type'] })
+  const [mode, setMode] = useState('All')
+  const scoped = mode === 'All' ? vehicles : vehicles.filter(v => v.mode === mode)
+  const fs = useFilterSort(scoped, { fields: ['id', 'registration', 'model', 'type'] })
   return (
     <TableShell title="Vehicle Registry" count={fs.out.length}
       sortKey={fs.sortKey} sortDir={fs.sortDir} onSort={fs.onSort}
-      toolbar={<Toolbar search={fs.search} setSearch={fs.setSearch} filter={fs.filter} setFilter={fs.setFilter}
-        filterOptions={['Available', 'On Trip', 'In Shop', 'Retired']} placeholder="Search vehicles…" />}
-      columns={[{label:'ID',key:'id'},{label:'Registration',key:'registration'},{label:'Model',key:'model'},{label:'Type',key:'type'},{label:'Capacity',key:'capacity'},{label:'Status',key:'status'}]}>
+      toolbar={
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 p-0.5">
+            {['All', 'Road', 'Bus', 'Rail', 'Air'].map(o => (
+              <button key={o} onClick={() => setMode(o)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${mode === o ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'}`}>{o}</button>
+            ))}
+          </div>
+          <Toolbar search={fs.search} setSearch={fs.setSearch} filter={fs.filter} setFilter={fs.setFilter}
+            filterOptions={['Available', 'On Trip', 'In Shop', 'Retired']} placeholder="Search vehicles…" />
+        </div>
+      }
+      columns={[{label:'ID',key:'id'},{label:'Registration',key:'registration'},{label:'Asset',key:'model'},{label:'Mode',key:'mode'},{label:'Capacity',key:'capacity'},{label:'Status',key:'status'}]}>
       {fs.out.map(v => (
         <tr key={v.id} className="text-slate-300 transition hover:bg-white/[0.03]">
           <td className="px-5 py-4 font-mono text-xs text-slate-500">{v.id}</td>
           <td className="px-5 py-4 font-medium text-white">{v.registration}</td>
-          <td className="px-5 py-4">{v.model}</td>
-          <td className="px-5 py-4 text-slate-400">{v.type}</td>
-          <td className="px-5 py-4">{v.capacity} kg</td>
+          <td className="px-5 py-4">
+            <div className="text-white">{v.model}</div>
+            <div className="text-xs text-slate-500">{v.type}</div>
+          </td>
+          <td className="px-5 py-4"><ModeBadge mode={v.mode} /></td>
+          <td className="px-5 py-4">{v.capacity.toLocaleString('en-IN')} kg</td>
           <td className="px-5 py-4"><Pill status={v.status} /></td>
         </tr>
       ))}
@@ -630,7 +676,7 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
             <label className={label}>Vehicle {vehicles.length === 0 && <span className="text-rose-400">· none available</span>}</label>
             <select className={field} value={form.vehicleId} onChange={e => set('vehicleId', e.target.value)}>
               <option value="" className="bg-[#0d1017]">Select vehicle…</option>
-              {vehicles.map(v => <option key={v.id} value={v.id} className="bg-[#0d1017]">{v.model} · {v.registration} · {v.capacity}kg</option>)}
+              {vehicles.map(v => <option key={v.id} value={v.id} className="bg-[#0d1017]">[{v.mode}] {v.model} · {v.capacity.toLocaleString('en-IN')}kg</option>)}
             </select>
           </div>
 

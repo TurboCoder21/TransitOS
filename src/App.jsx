@@ -211,7 +211,7 @@ export default function App() {
             </div>
             <div>
               <p className="text-sm font-semibold text-white leading-none">TransitOps</p>
-              <p className="mt-1 text-[11px] text-slate-500">Operations Console</p>
+              <p className="mt-1 text-[11px] text-slate-500">by TransitOS · MaaS Core</p>
             </div>
           </div>
 
@@ -231,10 +231,10 @@ export default function App() {
 
           <div className="mt-auto">
             <Glass className="p-3">
-              <p className="text-[11px] text-slate-400">Offline-ready · synced</p>
+              <p className="text-[11px] text-slate-400">Optimistic Offline Validation</p>
               <div className="mt-2 flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
-                <p className="text-xs text-slate-300">All systems nominal</p>
+                <p className="text-xs text-slate-300">Synced · 0 pending txns</p>
               </div>
             </Glass>
           </div>
@@ -244,9 +244,15 @@ export default function App() {
         <main className="min-h-screen flex-1">
           {/* header */}
           <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/5 bg-[#07090e]/70 px-6 py-4 backdrop-blur-xl">
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight text-white capitalize">{view}</h1>
-              <p className="text-xs text-slate-500">Mumbai Fleet · Real-time operations</p>
+            <div className="flex items-center gap-3">
+              <div>
+                <h1 className="text-lg font-semibold tracking-tight text-white capitalize">{view}</h1>
+                <p className="text-xs text-slate-500">Mumbai Fleet · BEST · Metro · Suburban</p>
+              </div>
+              <span className="hidden items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-400/30 sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
+                Offline-First · Synced
+              </span>
             </div>
             <div className="flex items-center gap-2.5">
               {view === 'maintenance' && (
@@ -404,18 +410,57 @@ function FleetGauge({ value }) {
 /* ------------------------------------------------------------------ */
 /*  Tables                                                             */
 /* ------------------------------------------------------------------ */
-function TableShell({ title, count, columns, children }) {
+/* ---- reusable search / filter / sort toolbar ---- */
+function Toolbar({ search, setSearch, filter, setFilter, filterOptions, placeholder }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative">
+        <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={placeholder}
+          className="w-56 rounded-lg border border-white/10 bg-white/5 py-1.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 outline-none transition focus:border-sky-400/50 focus:ring-2 focus:ring-sky-400/20" />
+      </div>
+      <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 p-0.5">
+        {['All', ...filterOptions].map(o => (
+          <button key={o} onClick={() => setFilter(o)}
+            className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${filter === o ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SortHead({ col, sortKey, sortDir, onSort, sortable }) {
+  const active = sortKey === col.key
+  return (
+    <th className="px-5 py-3 font-medium">
+      {sortable && col.key ? (
+        <button onClick={() => onSort(col.key)} className={`inline-flex items-center gap-1 transition hover:text-slate-300 ${active ? 'text-slate-300' : ''}`}>
+          {col.label}
+          <span className="text-[10px]">{active ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span>
+        </button>
+      ) : col.label}
+    </th>
+  )
+}
+
+function TableShell({ title, count, columns, children, toolbar, sortKey, sortDir, onSort }) {
+  const cols = columns.map(c => typeof c === 'string' ? { label: c } : c)
   return (
     <Glass className="overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/5 px-5 py-4">
-        <h2 className="text-sm font-semibold text-white">{title}</h2>
-        <span className="rounded-full bg-white/5 px-2.5 py-1 text-xs text-slate-400">{count} records</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <h2 className="text-sm font-semibold text-white">{title}</h2>
+          <span className="rounded-full bg-white/5 px-2.5 py-1 text-xs text-slate-400">{count} records</span>
+        </div>
+        {toolbar}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-white/5 text-xs uppercase tracking-wider text-slate-500">
-              {columns.map(c => <th key={c} className="px-5 py-3 font-medium">{c}</th>)}
+              {cols.map((c, i) => <SortHead key={i} col={c} sortKey={sortKey} sortDir={sortDir} onSort={onSort} sortable={!!onSort} />)}
             </tr>
           </thead>
           <tbody className="divide-y divide-white/5">{children}</tbody>
@@ -425,11 +470,44 @@ function TableShell({ title, count, columns, children }) {
   )
 }
 
+/* ---- shared search + filter + sort state ---- */
+function useFilterSort(rows, { fields, statusKey = 'status', defaultSort }) {
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('All')
+  const [sortKey, setSortKey] = useState(defaultSort || null)
+  const [sortDir, setSortDir] = useState('asc')
+  const onSort = (k) => {
+    if (sortKey === k) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+    else { setSortKey(k); setSortDir('asc') }
+  }
+  const out = useMemo(() => {
+    let r = rows
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      r = r.filter(x => fields.some(f => String(x[f] ?? '').toLowerCase().includes(q)))
+    }
+    if (filter !== 'All') r = r.filter(x => x[statusKey] === filter)
+    if (sortKey) {
+      r = [...r].sort((a, b) => {
+        const av = a[sortKey], bv = b[sortKey]
+        const cmp = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv))
+        return sortDir === 'asc' ? cmp : -cmp
+      })
+    }
+    return r
+  }, [rows, search, filter, sortKey, sortDir])
+  return { out, search, setSearch, filter, setFilter, sortKey, sortDir, onSort }
+}
+
 function VehicleTable({ vehicles }) {
+  const fs = useFilterSort(vehicles, { fields: ['id', 'registration', 'model', 'type'] })
   return (
-    <TableShell title="Vehicle Registry" count={vehicles.length}
-      columns={['ID', 'Registration', 'Model', 'Type', 'Capacity', 'Status']}>
-      {vehicles.map(v => (
+    <TableShell title="Vehicle Registry" count={fs.out.length}
+      sortKey={fs.sortKey} sortDir={fs.sortDir} onSort={fs.onSort}
+      toolbar={<Toolbar search={fs.search} setSearch={fs.setSearch} filter={fs.filter} setFilter={fs.setFilter}
+        filterOptions={['Available', 'On Trip', 'In Shop', 'Retired']} placeholder="Search vehicles…" />}
+      columns={[{label:'ID',key:'id'},{label:'Registration',key:'registration'},{label:'Model',key:'model'},{label:'Type',key:'type'},{label:'Capacity',key:'capacity'},{label:'Status',key:'status'}]}>
+      {fs.out.map(v => (
         <tr key={v.id} className="text-slate-300 transition hover:bg-white/[0.03]">
           <td className="px-5 py-4 font-mono text-xs text-slate-500">{v.id}</td>
           <td className="px-5 py-4 font-medium text-white">{v.registration}</td>
@@ -439,15 +517,20 @@ function VehicleTable({ vehicles }) {
           <td className="px-5 py-4"><Pill status={v.status} /></td>
         </tr>
       ))}
+      {fs.out.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-center text-sm text-slate-500">No vehicles match.</td></tr>}
     </TableShell>
   )
 }
 
 function DriverTable({ drivers }) {
+  const fs = useFilterSort(drivers, { fields: ['id', 'name', 'license'] })
   return (
-    <TableShell title="Driver Management" count={drivers.length}
-      columns={['ID', 'Name', 'License', 'Safety Score', 'Status']}>
-      {drivers.map(d => (
+    <TableShell title="Driver Management" count={fs.out.length}
+      sortKey={fs.sortKey} sortDir={fs.sortDir} onSort={fs.onSort}
+      toolbar={<Toolbar search={fs.search} setSearch={fs.setSearch} filter={fs.filter} setFilter={fs.setFilter}
+        filterOptions={['Available', 'On Trip', 'Off Duty', 'Suspended']} placeholder="Search drivers…" />}
+      columns={[{label:'ID',key:'id'},{label:'Name',key:'name'},{label:'License',key:'license'},{label:'Safety Score',key:'safetyScore'},{label:'Status',key:'status'}]}>
+      {fs.out.map(d => (
         <tr key={d.id} className="text-slate-300 transition hover:bg-white/[0.03]">
           <td className="px-5 py-4 font-mono text-xs text-slate-500">{d.id}</td>
           <td className="px-5 py-4 font-medium text-white">{d.name}</td>
@@ -463,6 +546,7 @@ function DriverTable({ drivers }) {
           <td className="px-5 py-4"><Pill status={d.status} /></td>
         </tr>
       ))}
+      {fs.out.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-500">No drivers match.</td></tr>}
     </TableShell>
   )
 }

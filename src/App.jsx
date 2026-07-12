@@ -21,6 +21,16 @@ const initialTrips = [
   { id: 'T-1001', source: 'Andheri East', destination: 'Bandra Kurla Complex', vehicleId: 'V-03', driverId: 'D-03', weight: 1400, status: 'Dispatched' },
 ]
 
+const initialMaintenance = [
+  { id: 'M-01', vehicleId: 'V-04', reason: 'Oil Change & Filter', cost: 4200, date: '2026-07-10', status: 'Open' },
+]
+
+const initialExpenses = [
+  { id: 'E-01', vehicleId: 'V-03', type: 'Fuel', liters: 45, cost: 4185, date: '2026-07-11' },
+  { id: 'E-02', vehicleId: 'V-01', type: 'Toll', liters: null, cost: 320, date: '2026-07-11' },
+  { id: 'E-03', vehicleId: 'V-03', type: 'Fuel', liters: 38, cost: 3534, date: '2026-07-09' },
+]
+
 /* ------------------------------------------------------------------ */
 /*  Status → color mapping                                             */
 /* ------------------------------------------------------------------ */
@@ -53,6 +63,8 @@ const Icon = {
   send: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>,
   gauge: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 13.5 16 9"/><path d="M4 20a8 8 0 1 1 16 0"/></svg>,
   bolt: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>,
+  wrench: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M14.7 6.3a4 4 0 0 0-5.4 5l-6 6 2.4 2.4 6-6a4 4 0 0 0 5-5.4l-2.6 2.6-2-2z"/></svg>,
+  fuel: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="4" y="3" width="9" height="18" rx="2"/><path d="M13 8h3l2 2v7a2 2 0 0 1-2 2"/><path d="M7 8h3"/></svg>,
 }
 
 /* ------------------------------------------------------------------ */
@@ -91,8 +103,12 @@ export default function App() {
   const [vehicles, setVehicles] = useState(initialVehicles)
   const [drivers, setDrivers] = useState(initialDrivers)
   const [trips, setTrips] = useState(initialTrips)
+  const [maintenance, setMaintenance] = useState(initialMaintenance)
+  const [expenses, setExpenses] = useState(initialExpenses)
   const [view, setView] = useState('dashboard')
   const [dispatchOpen, setDispatchOpen] = useState(false)
+  const [maintOpen, setMaintOpen] = useState(false)
+  const [expenseOpen, setExpenseOpen] = useState(false)
   const [toast, setToast] = useState(null)
 
   const flash = (msg, tone = 'ok') => {
@@ -134,11 +150,42 @@ export default function App() {
     flash('Trip completed — assets released to Available')
   }
 
+  /* ---- maintenance: create → vehicle In Shop; close → Available (unless Retired) ---- */
+  const createMaintenance = ({ vehicleId, reason, cost }) => {
+    const num = String(maintenance.length + 1).padStart(2, '0')
+    setMaintenance(ms => [
+      { id: `M-${num}`, vehicleId, reason, cost: Number(cost), date: new Date().toISOString().slice(0, 10), status: 'Open' },
+      ...ms,
+    ])
+    setVehicles(vs => vs.map(v => v.id === vehicleId ? { ...v, status: 'In Shop' } : v))
+    setMaintOpen(false)
+    flash('Maintenance opened — vehicle moved to In Shop')
+  }
+
+  const closeMaintenance = (log) => {
+    setMaintenance(ms => ms.map(m => m.id === log.id ? { ...m, status: 'Closed' } : m))
+    setVehicles(vs => vs.map(v => (v.id === log.vehicleId && v.status !== 'Retired') ? { ...v, status: 'Available' } : v))
+    flash('Maintenance closed — vehicle restored to Available')
+  }
+
+  /* ---- fuel & other expenses ---- */
+  const addExpense = ({ vehicleId, type, liters, cost }) => {
+    const num = String(expenses.length + 1).padStart(2, '0')
+    setExpenses(es => [
+      { id: `E-${num}`, vehicleId, type, liters: type === 'Fuel' ? Number(liters) : null, cost: Number(cost), date: new Date().toISOString().slice(0, 10) },
+      ...es,
+    ])
+    setExpenseOpen(false)
+    flash(`${type} expense logged`)
+  }
+
   const nav = [
     { id: 'dashboard', label: 'Dashboard', icon: Icon.grid },
     { id: 'vehicles', label: 'Vehicles', icon: Icon.truck },
     { id: 'drivers', label: 'Drivers', icon: Icon.users },
     { id: 'trips', label: 'Trips', icon: Icon.send },
+    { id: 'maintenance', label: 'Maintenance', icon: Icon.wrench },
+    { id: 'expenses', label: 'Fuel & Expenses', icon: Icon.fuel },
   ]
 
   return (
@@ -196,10 +243,24 @@ export default function App() {
               <h1 className="text-lg font-semibold tracking-tight text-white capitalize">{view}</h1>
               <p className="text-xs text-slate-500">Mumbai Fleet · Real-time operations</p>
             </div>
-            <button onClick={() => setDispatchOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">
-              <Icon.send className="h-4 w-4" /> Dispatch Trip
-            </button>
+            <div className="flex items-center gap-2.5">
+              {view === 'maintenance' && (
+                <button onClick={() => setMaintOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10">
+                  <Icon.wrench className="h-4 w-4" /> Log Maintenance
+                </button>
+              )}
+              {view === 'expenses' && (
+                <button onClick={() => setExpenseOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-400/10">
+                  <Icon.fuel className="h-4 w-4" /> Add Expense
+                </button>
+              )}
+              <button onClick={() => setDispatchOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">
+                <Icon.send className="h-4 w-4" /> Dispatch Trip
+              </button>
+            </div>
           </header>
 
           <div className="px-6 py-6">
@@ -207,6 +268,8 @@ export default function App() {
             {view === 'vehicles' && <VehicleTable vehicles={vehicles} />}
             {view === 'drivers' && <DriverTable drivers={drivers} />}
             {view === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} />}
+            {view === 'maintenance' && <MaintenanceTable maintenance={maintenance} vehicles={vehicles} onClose={closeMaintenance} />}
+            {view === 'expenses' && <ExpenseView expenses={expenses} maintenance={maintenance} vehicles={vehicles} />}
           </div>
         </main>
       </div>
@@ -218,6 +281,24 @@ export default function App() {
           drivers={availDrivers}
           onClose={() => setDispatchOpen(false)}
           onDispatch={dispatchTrip}
+          onError={(m) => flash(m, 'err')}
+        />
+      )}
+
+      {maintOpen && (
+        <MaintenanceModal
+          vehicles={vehicles.filter(v => v.status !== 'In Shop' && v.status !== 'Retired')}
+          onClose={() => setMaintOpen(false)}
+          onCreate={createMaintenance}
+          onError={(m) => flash(m, 'err')}
+        />
+      )}
+
+      {expenseOpen && (
+        <ExpenseModal
+          vehicles={vehicles}
+          onClose={() => setExpenseOpen(false)}
+          onAdd={addExpense}
           onError={(m) => flash(m, 'err')}
         />
       )}
@@ -485,5 +566,196 @@ function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
         </form>
       </div>
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Shared modal shell + field styles                                  */
+/* ------------------------------------------------------------------ */
+const fieldCls = 'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-sky-400/50 focus:bg-white/[0.07] focus:ring-2 focus:ring-sky-400/20'
+const labelCls = 'mb-1.5 block text-xs font-medium text-slate-400'
+
+function ModalShell({ title, subtitle, onClose, children }) {
+  return (
+    <div className="fixed inset-0 z-40 grid place-items-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#0d1017]/90 p-6 shadow-2xl backdrop-blur-2xl">
+        <div className="mb-5 flex items-start justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-white">{title}</h2>
+            <p className="text-xs text-slate-500">{subtitle}</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white/5 hover:text-white">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Maintenance                                                        */
+/* ------------------------------------------------------------------ */
+function MaintenanceTable({ maintenance, vehicles, onClose }) {
+  const modelOf = (id) => vehicles.find(v => v.id === id)?.model || id
+  return (
+    <TableShell title="Maintenance Logs" count={maintenance.length}
+      columns={['ID', 'Vehicle', 'Reason', 'Cost', 'Date', 'Status', '']}>
+      {maintenance.map(m => (
+        <tr key={m.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+          <td className="px-5 py-4 font-mono text-xs text-slate-500">{m.id}</td>
+          <td className="px-5 py-4 font-medium text-white">{modelOf(m.vehicleId)}</td>
+          <td className="px-5 py-4">{m.reason}</td>
+          <td className="px-5 py-4">₹{m.cost.toLocaleString('en-IN')}</td>
+          <td className="px-5 py-4 text-slate-400">{m.date}</td>
+          <td className="px-5 py-4">
+            <Pill status={m.status === 'Open' ? 'In Shop' : 'Available'} />
+          </td>
+          <td className="px-5 py-4">
+            {m.status === 'Open' && (
+              <button onClick={() => onClose(m)}
+                className="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
+                Close
+              </button>
+            )}
+          </td>
+        </tr>
+      ))}
+    </TableShell>
+  )
+}
+
+function MaintenanceModal({ vehicles, onClose, onCreate, onError }) {
+  const [form, setForm] = useState({ vehicleId: '', reason: '', cost: '' })
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const submit = (e) => {
+    e.preventDefault()
+    if (!form.vehicleId) return onError('Select a vehicle')
+    if (!form.reason.trim()) return onError('Enter a maintenance reason')
+    if (!Number(form.cost) || Number(form.cost) < 0) return onError('Enter a valid cost')
+    onCreate(form)
+  }
+  return (
+    <ModalShell title="Log Maintenance" subtitle="Vehicle will switch to In Shop and leave the dispatch pool" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className={labelCls}>Vehicle {vehicles.length === 0 && <span className="text-rose-400">· none eligible</span>}</label>
+          <select className={fieldCls} value={form.vehicleId} onChange={e => set('vehicleId', e.target.value)}>
+            <option value="" className="bg-[#0d1017]">Select vehicle…</option>
+            {vehicles.map(v => <option key={v.id} value={v.id} className="bg-[#0d1017]">{v.model} · {v.registration} · {v.status}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={labelCls}>Reason</label>
+          <input className={fieldCls} placeholder="e.g. Oil Change, Brake Service" value={form.reason} onChange={e => set('reason', e.target.value)} />
+        </div>
+        <div>
+          <label className={labelCls}>Estimated Cost (₹)</label>
+          <input type="number" className={fieldCls} placeholder="e.g. 4200" value={form.cost} onChange={e => set('cost', e.target.value)} />
+        </div>
+        <div className="flex gap-3 pt-2">
+          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/10">Cancel</button>
+          <button type="submit" className="flex-1 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-amber-500/25 transition hover:brightness-110 active:scale-[0.98]">Open Log</button>
+        </div>
+      </form>
+    </ModalShell>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Fuel & Expenses — with per-vehicle operational cost rollup         */
+/* ------------------------------------------------------------------ */
+function ExpenseView({ expenses, maintenance, vehicles }) {
+  const rollup = useMemo(() => vehicles.map(v => {
+    const fuel = expenses.filter(e => e.vehicleId === v.id && e.type === 'Fuel').reduce((s, e) => s + e.cost, 0)
+    const other = expenses.filter(e => e.vehicleId === v.id && e.type !== 'Fuel').reduce((s, e) => s + e.cost, 0)
+    const maint = maintenance.filter(m => m.vehicleId === v.id).reduce((s, m) => s + m.cost, 0)
+    return { ...v, fuel, other, maint, total: fuel + other + maint }
+  }), [expenses, maintenance, vehicles])
+
+  const totals = rollup.reduce((a, r) => ({ fuel: a.fuel + r.fuel, maint: a.maint + r.maint, total: a.total + r.total }), { fuel: 0, maint: 0, total: 0 })
+  const inr = (n) => '₹' + n.toLocaleString('en-IN')
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Kpi icon={Icon.fuel} label="Total Fuel Cost" value={inr(totals.fuel)} sub="Across fleet" accent="bg-sky-500" />
+        <Kpi icon={Icon.wrench} label="Total Maintenance" value={inr(totals.maint)} sub="Open + closed logs" accent="bg-amber-500" />
+        <Kpi icon={Icon.gauge} label="Operational Cost" value={inr(totals.total)} sub="Fuel + Maintenance + Other" accent="bg-indigo-500" />
+      </div>
+
+      <TableShell title="Per-Vehicle Operational Cost" count={rollup.length}
+        columns={['Vehicle', 'Fuel', 'Maintenance', 'Other', 'Total', 'Status']}>
+        {rollup.map(r => (
+          <tr key={r.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+            <td className="px-5 py-4 font-medium text-white">{r.model} <span className="text-xs text-slate-500">· {r.registration}</span></td>
+            <td className="px-5 py-4">{inr(r.fuel)}</td>
+            <td className="px-5 py-4">{inr(r.maint)}</td>
+            <td className="px-5 py-4">{inr(r.other)}</td>
+            <td className="px-5 py-4 font-semibold text-white">{inr(r.total)}</td>
+            <td className="px-5 py-4"><Pill status={r.status} /></td>
+          </tr>
+        ))}
+      </TableShell>
+
+      <TableShell title="Expense Ledger" count={expenses.length}
+        columns={['ID', 'Vehicle', 'Type', 'Liters', 'Cost', 'Date']}>
+        {expenses.map(e => (
+          <tr key={e.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+            <td className="px-5 py-4 font-mono text-xs text-slate-500">{e.id}</td>
+            <td className="px-5 py-4 font-medium text-white">{vehicles.find(v => v.id === e.vehicleId)?.model || e.vehicleId}</td>
+            <td className="px-5 py-4"><Pill status={e.type === 'Fuel' ? 'On Trip' : 'Available'} /></td>
+            <td className="px-5 py-4 text-slate-400">{e.liters ? `${e.liters} L` : '—'}</td>
+            <td className="px-5 py-4">{inr(e.cost)}</td>
+            <td className="px-5 py-4 text-slate-400">{e.date}</td>
+          </tr>
+        ))}
+      </TableShell>
+    </div>
+  )
+}
+
+function ExpenseModal({ vehicles, onClose, onAdd, onError }) {
+  const [form, setForm] = useState({ vehicleId: '', type: 'Fuel', liters: '', cost: '' })
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const submit = (e) => {
+    e.preventDefault()
+    if (!form.vehicleId) return onError('Select a vehicle')
+    if (form.type === 'Fuel' && (!Number(form.liters) || Number(form.liters) <= 0)) return onError('Enter liters for a fuel log')
+    if (!Number(form.cost) || Number(form.cost) <= 0) return onError('Enter a valid cost')
+    onAdd(form)
+  }
+  return (
+    <ModalShell title="Add Expense" subtitle="Record a fuel log or other operating expense" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className={labelCls}>Vehicle</label>
+          <select className={fieldCls} value={form.vehicleId} onChange={e => set('vehicleId', e.target.value)}>
+            <option value="" className="bg-[#0d1017]">Select vehicle…</option>
+            {vehicles.map(v => <option key={v.id} value={v.id} className="bg-[#0d1017]">{v.model} · {v.registration}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={labelCls}>Type</label>
+          <select className={fieldCls} value={form.type} onChange={e => set('type', e.target.value)}>
+            {['Fuel', 'Toll', 'Parking', 'Other'].map(t => <option key={t} value={t} className="bg-[#0d1017]">{t}</option>)}
+          </select>
+        </div>
+        {form.type === 'Fuel' && (
+          <div>
+            <label className={labelCls}>Liters</label>
+            <input type="number" className={fieldCls} placeholder="e.g. 45" value={form.liters} onChange={e => set('liters', e.target.value)} />
+          </div>
+        )}
+        <div>
+          <label className={labelCls}>Cost (₹)</label>
+          <input type="number" className={fieldCls} placeholder="e.g. 4185" value={form.cost} onChange={e => set('cost', e.target.value)} />
+        </div>
+        <div className="flex gap-3 pt-2">
+          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/10">Cancel</button>
+          <button type="submit" className="flex-1 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">Save Expense</button>
+        </div>
+      </form>
+    </ModalShell>
   )
 }

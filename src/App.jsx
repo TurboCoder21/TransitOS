@@ -548,7 +548,7 @@ export default function App() {
           </header>
 
           <div className="px-6 py-6">
-            {activeView === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
+            {activeView === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} tickets={tickets} onComplete={completeTrip} onCancel={setCancelTarget} />}
             {activeView === 'vehicles' && <VehicleTable vehicles={vehicles} />}
             {activeView === 'drivers' && <DriverTable drivers={drivers} />}
             {activeView === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} onCancel={setCancelTarget} />}
@@ -618,8 +618,17 @@ export default function App() {
 /* ------------------------------------------------------------------ */
 /*  Dashboard view                                                     */
 /* ------------------------------------------------------------------ */
-function Dashboard({ kpis, vehicles, trips, drivers, onComplete, onCancel }) {
+function Dashboard({ kpis, vehicles, trips, drivers, tickets, onComplete, onCancel }) {
   const nameOf = (id, list) => list.find(x => x.id === id)?.name || list.find(x => x.id === id)?.model || id
+  const netRevenue = tickets.reduce((s, t) => s + t.fare, 0)
+  const fleetRevenue = trips.reduce((s, t) => s + (t.revenue || 0), 0)
+  const topCorridor = useMemo(() => {
+    const m = {}
+    tickets.forEach(t => { const k = `${t.from} → ${t.to}`; m[k] = (m[k] || 0) + 1 })
+    const top = Object.entries(m).sort((a, b) => b[1] - a[1])[0]
+    return top ? { route: top[0], n: top[1] } : null
+  }, [tickets])
+  const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -657,6 +666,36 @@ function Dashboard({ kpis, vehicles, trips, drivers, onComplete, onCancel }) {
           </div>
         </Glass>
 
+        {/* MaaS network + active trips column */}
+        <div className="space-y-6">
+        <Glass className="relative overflow-hidden p-5">
+          <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-cyan-500 opacity-20 blur-2xl" />
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-white">Mobility Network</h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/10 px-2 py-0.5 text-[10px] font-medium text-cyan-300 ring-1 ring-cyan-400/30">MaaS · live</span>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+              <p className="text-[11px] text-slate-500">Commuters</p>
+              <p className="mt-0.5 text-xl font-semibold text-white">{tickets.length}</p>
+            </div>
+            <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+              <p className="text-[11px] text-slate-500">Network Revenue</p>
+              <p className="mt-0.5 text-xl font-semibold text-cyan-300">{inr(netRevenue)}</p>
+            </div>
+          </div>
+          {topCorridor && (
+            <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.02] p-3">
+              <p className="text-[11px] text-slate-500">Busiest corridor</p>
+              <p className="mt-0.5 truncate text-sm text-white">{topCorridor.route} <span className="text-xs text-slate-500">· {topCorridor.n} trips</span></p>
+            </div>
+          )}
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-3 py-2.5">
+            <span className="text-xs text-emerald-200">Enterprise Revenue</span>
+            <span className="text-sm font-semibold text-emerald-300">{inr(fleetRevenue + netRevenue)}</span>
+          </div>
+        </Glass>
+
         {/* active trips */}
         <Glass className="p-5">
           <h2 className="mb-4 text-sm font-semibold text-white">Active Deliveries</h2>
@@ -686,6 +725,7 @@ function Dashboard({ kpis, vehicles, trips, drivers, onComplete, onCancel }) {
             ))}
           </div>
         </Glass>
+        </div>
       </div>
     </div>
   )
@@ -1319,12 +1359,18 @@ function ReportsView({ vehicles, drivers, trips, expenses, maintenance, onExport
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-400">Analytics computed live from trips, fuel logs and maintenance.</p>
-        <button onClick={exportRows}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-400/10">
-          <Icon.download className="h-4 w-4" /> Export CSV
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-400/10">
+            <Icon.chart className="h-4 w-4" /> Export PDF
+          </button>
+          <button onClick={exportRows}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-400/10">
+            <Icon.download className="h-4 w-4" /> Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

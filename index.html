@@ -25,6 +25,13 @@
       ::-webkit-scrollbar { width: 8px; height: 8px; }
       ::-webkit-scrollbar-thumb { background: rgba(148,163,184,.25); border-radius: 999px; }
       ::-webkit-scrollbar-track { background: transparent; }
+      @media print {
+        aside, header, .fixed { display: none !important; }
+        html, body, #root { background: #fff !important; }
+        body, h1, h2, h3, p, td, th, span, div { color: #111 !important; }
+        .rounded-2xl, .rounded-xl { box-shadow: none !important; border-color: #e2e8f0 !important; background: #fff !important; -webkit-print-color-adjust: exact; }
+        main { padding: 0 !important; }
+      }
     </style>
   </head>
   <body>

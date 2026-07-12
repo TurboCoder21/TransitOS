@@ -40,6 +40,70 @@ const initialExpenses = [
 ]
 
 /* ------------------------------------------------------------------ */
+/*  TransitOS MaaS kernel — Mumbai stations, fares & settlement        */
+/*  Ported from the FastAPI/Streamlit TransitOS project.               */
+/* ------------------------------------------------------------------ */
+// [Longitude, Latitude]
+const MUMBAI_LOCATIONS = {
+  'Churchgate': [72.8264, 18.9322], 'Marine Lines': [72.8239, 18.9447], 'Charni Road': [72.8205, 18.9518],
+  'Grant Road': [72.8159, 18.9625], 'Mumbai Central': [72.8188, 18.9697], 'Dadar (Western)': [72.8427, 19.0178],
+  'Bandra': [72.8362, 19.0596], 'Andheri': [72.8697, 19.1136], 'Borivali': [72.8567, 19.2312], 'Virar': [72.8105, 19.4565],
+  'CST': [72.8347, 18.9401], 'Byculla': [72.8326, 18.9746], 'Dadar (Central)': [72.8478, 19.0178], 'Kurla': [72.8809, 19.0649],
+  'Ghatkopar': [72.9090, 19.0860], 'Thane': [72.9781, 19.2183], 'Kalyan': [73.1305, 19.2403],
+  'Versova (Metro)': [72.8105, 19.1326], 'Marol Naka': [72.8829, 19.1065], 'Chembur (Monorail)': [72.8956, 19.0522],
+  'Wadala Depot': [72.8696, 19.0330], 'Vashi': [73.0033, 19.0745], 'Panvel': [73.1107, 18.9894],
+  'Gateway of India (Ferry)': [72.8347, 18.9220], 'Alibaug (Jetty)': [72.8710, 18.6430],
+}
+const STATIONS = Object.keys(MUMBAI_LOCATIONS)
+const getCoords = (s) => MUMBAI_LOCATIONS[s] || [72.8427, 19.0178]
+
+const TRANSIT_MODES = ['Local Train (Western)', 'Local Train (Central)', 'Metro Line 1', 'BEST Bus (AC)', 'Monorail', 'Ferry / Water Taxi', 'Uber/Auto']
+const COMMUTER_NAMES = ['Aarav Patel', 'Rohan Sharma', 'Ananya Gupta', 'Vikram Singh', 'Priya Desai', 'Rahul Mehta', 'Sneha Iyer', 'Aditya Joshi', 'Riya Sen', 'Kabir Khan']
+
+function haversine([lng1, lat1], [lng2, lat2]) {
+  const R = 6371, toRad = (d) => d * Math.PI / 180
+  const dlat = toRad(lat2 - lat1), dlon = toRad(lng2 - lng1)
+  const a = Math.sin(dlat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dlon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function fareFor(dist, mode) {
+  let fare = 10 + dist * 2
+  if (mode.includes('AC')) fare *= 1.5
+  return fare
+}
+
+// TransitOS Settlement Logic — operator revenue split
+function settlementSplit(fare, mode) {
+  if (mode.includes('Local Train')) return { Railways: fare * 0.95, TransitOS: fare * 0.05 }
+  if (mode.includes('Metro')) return { MMRDA: fare * 0.9, TransitOS: fare * 0.1 }
+  if (mode.includes('Bus')) return { BEST: fare * 0.9, TransitOS: fare * 0.1 }
+  if (mode.includes('Ferry')) return { 'Ferry Co-op': fare * 0.92, TransitOS: fare * 0.08 }
+  return { Operator: fare * 0.95, TransitOS: fare * 0.05 }
+}
+const splitLabel = (split) => Object.entries(split).map(([k, v]) => `${k}: ₹${v.toFixed(1)}`).join(' | ')
+
+// Deterministic 16-hex "blockchain" hash (SHA-256 stand-in, no deps)
+function txHash(seed) {
+  let h1 = 0x811c9dc5, h2 = 0xc2b2ae35
+  for (let i = 0; i < seed.length; i++) {
+    const c = seed.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 ^ c, 0x85ebca6b)
+  }
+  const hex = (n) => (n >>> 0).toString(16).padStart(8, '0')
+  return '0x' + hex(h1) + hex(h2)
+}
+
+const initialTickets = [
+  (() => { const f = getCoords('Churchgate'), t = getCoords('Andheri'), d = haversine(f, t), fare = fareFor(d, 'Local Train (Western)')
+    return { hash: txHash('seed-1'), name: 'Riya Sen', from: 'Churchgate', to: 'Andheri', mode: 'Local Train (Western)', dist: d, fare, split: settlementSplit(fare, 'Local Train (Western)'), ts: Date.now() - 60000 } })(),
+  (() => { const f = getCoords('Versova (Metro)'), t = getCoords('Marol Naka'), d = haversine(f, t), fare = fareFor(d, 'Metro Line 1')
+    return { hash: txHash('seed-2'), name: 'Aditya Joshi', from: 'Versova (Metro)', to: 'Marol Naka', mode: 'Metro Line 1', dist: d, fare, split: settlementSplit(fare, 'Metro Line 1'), ts: Date.now() - 120000 } })(),
+  (() => { const f = getCoords('CST'), t = getCoords('Thane'), d = haversine(f, t), fare = fareFor(d, 'BEST Bus (AC)')
+    return { hash: txHash('seed-3'), name: 'Sneha Iyer', from: 'CST', to: 'Thane', mode: 'BEST Bus (AC)', dist: d, fare, split: settlementSplit(fare, 'BEST Bus (AC)'), ts: Date.now() - 200000 } })(),
+]
+
+/* ------------------------------------------------------------------ */
 /*  Status → color mapping                                             */
 /* ------------------------------------------------------------------ */
 const STATUS = {
@@ -80,6 +144,9 @@ const Icon = {
   plane: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10.2 3.3a1.4 1.4 0 0 1 2.6 0l1.6 6.1 6 3.4-.7 2-6-1.4-1.4 4 1.7 1.5-.6 1.4-2.9-1-2.9 1-.6-1.4 1.7-1.5-1.4-4-6 1.4-.7-2 6-3.4z"/></svg>,
   shield: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3 5 6v5c0 4 3 7.5 7 9 4-1.5 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>,
   refund: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg>,
+  mesh: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6.7 7.2 10.5 16m8-6.3L13.5 16m-6-9 10 1"/></svg>,
+  ticket: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 4 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-4z"/><path d="M15 6v12"/></svg>,
+  chain: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="8" height="6" rx="1.5"/><rect x="13" y="13" width="8" height="6" rx="1.5"/><path d="M7 11v2m10-4v2"/></svg>,
 }
 
 function SafetyBadge({ small }) {
@@ -149,6 +216,8 @@ export default function App() {
   const [maintOpen, setMaintOpen] = useState(false)
   const [expenseOpen, setExpenseOpen] = useState(false)
   const [cancelTarget, setCancelTarget] = useState(null)
+  const [tickets, setTickets] = useState(initialTickets)
+  const [simOn, setSimOn] = useState(false)
   const [toast, setToast] = useState(null)
 
   const flash = (msg, tone = 'ok') => {
@@ -231,14 +300,47 @@ export default function App() {
     flash(`${type} expense logged`)
   }
 
-  const nav = [
-    { id: 'dashboard', label: 'Dashboard', icon: Icon.grid },
-    { id: 'vehicles', label: 'Vehicles', icon: Icon.truck },
-    { id: 'drivers', label: 'Drivers', icon: Icon.users },
-    { id: 'trips', label: 'Trips', icon: Icon.send },
-    { id: 'maintenance', label: 'Maintenance', icon: Icon.wrench },
-    { id: 'expenses', label: 'Fuel & Expenses', icon: Icon.fuel },
-    { id: 'reports', label: 'Reports', icon: Icon.chart },
+  /* ---- MaaS ticketing: issue a ticket → settlement ledger entry ---- */
+  const bookTicket = ({ name, from, to, mode }) => {
+    if (from === to) return flash('Origin and destination must differ', 'err')
+    const dist = haversine(getCoords(from), getCoords(to))
+    const fare = fareFor(dist, mode)
+    const split = settlementSplit(fare, mode)
+    const t = { hash: txHash(`${name}${Date.now()}${fare}${Math.random()}`), name, from, to, mode, dist, fare, split, ts: Date.now() }
+    setTickets(ts => [t, ...ts].slice(0, 500))
+    return t
+  }
+
+  // Live simulation loop — mirrors the Streamlit traffic generator
+  React.useEffect(() => {
+    if (!simOn) return
+    const iv = setInterval(() => {
+      const n = 1 + Math.floor(Math.random() * 3)
+      for (let i = 0; i < n; i++) {
+        const from = STATIONS[Math.floor(Math.random() * STATIONS.length)]
+        let to = STATIONS[Math.floor(Math.random() * STATIONS.length)]
+        while (to === from) to = STATIONS[Math.floor(Math.random() * STATIONS.length)]
+        bookTicket({ name: COMMUTER_NAMES[Math.floor(Math.random() * COMMUTER_NAMES.length)], from, to, mode: TRANSIT_MODES[Math.floor(Math.random() * TRANSIT_MODES.length)] })
+      }
+    }, 1200)
+    return () => clearInterval(iv)
+  }, [simOn])
+
+  const navGroups = [
+    { title: 'Fleet Operations', items: [
+      { id: 'dashboard', label: 'Dashboard', icon: Icon.grid },
+      { id: 'vehicles', label: 'Vehicles', icon: Icon.truck },
+      { id: 'drivers', label: 'Drivers', icon: Icon.users },
+      { id: 'trips', label: 'Trips', icon: Icon.send },
+      { id: 'maintenance', label: 'Maintenance', icon: Icon.wrench },
+      { id: 'expenses', label: 'Fuel & Expenses', icon: Icon.fuel },
+      { id: 'reports', label: 'Reports', icon: Icon.chart },
+    ]},
+    { title: 'Mobility Network · MaaS', items: [
+      { id: 'mesh', label: 'Mobility Mesh', icon: Icon.mesh },
+      { id: 'ticketing', label: 'Ticketing (ABT)', icon: Icon.ticket },
+      { id: 'settlement', label: 'Settlement Ledger', icon: Icon.chain },
+    ]},
   ]
 
   return (
@@ -263,18 +365,25 @@ export default function App() {
             </div>
           </div>
 
-          <nav className="mt-8 space-y-1">
-            {nav.map(n => {
-              const active = view === n.id
-              return (
-                <button key={n.id} onClick={() => setView(n.id)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
-                    ${active ? 'bg-white/10 text-white ring-1 ring-white/10 shadow-inner' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}>
-                  <n.icon className="h-[18px] w-[18px]" />
-                  {n.label}
-                </button>
-              )
-            })}
+          <nav className="mt-7 space-y-5 overflow-y-auto pr-1">
+            {navGroups.map(g => (
+              <div key={g.title}>
+                <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-600">{g.title}</p>
+                <div className="space-y-1">
+                  {g.items.map(n => {
+                    const active = view === n.id
+                    return (
+                      <button key={n.id} onClick={() => setView(n.id)}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
+                          ${active ? 'bg-white/10 text-white ring-1 ring-white/10 shadow-inner' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}>
+                        <n.icon className="h-[18px] w-[18px]" />
+                        {n.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
 
           <div className="mt-auto">
@@ -330,6 +439,9 @@ export default function App() {
             {view === 'maintenance' && <MaintenanceTable maintenance={maintenance} vehicles={vehicles} onClose={closeMaintenance} />}
             {view === 'expenses' && <ExpenseView expenses={expenses} maintenance={maintenance} vehicles={vehicles} />}
             {view === 'reports' && <ReportsView vehicles={vehicles} drivers={drivers} trips={trips} expenses={expenses} maintenance={maintenance} onExport={(m) => flash(m)} />}
+            {view === 'mesh' && <MobilityMesh tickets={tickets} simOn={simOn} setSimOn={setSimOn} onReset={() => { setTickets([]); flash('Ledger reset') }} />}
+            {view === 'ticketing' && <TicketingView onBook={(p) => { const t = bookTicket(p); if (t) flash(`Ticket issued · ${t.hash.slice(0, 10)}… · ₹${t.fare.toFixed(0)}`) }} tickets={tickets} />}
+            {view === 'settlement' && <SettlementView tickets={tickets} onExport={(m) => flash(m)} />}
           </div>
         </main>
       </div>
@@ -1122,6 +1234,258 @@ function ReportsView({ vehicles, drivers, trips, expenses, maintenance, onExport
             <td className={`px-5 py-4 font-semibold ${r.roi < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{r.roi.toFixed(1)}%</td>
           </tr>
         ))}
+      </TableShell>
+    </div>
+  )
+}
+
+/* ================================================================== */
+/*  TransitOS MaaS · Mobility Network                                  */
+/* ================================================================== */
+
+// project [lng,lat] into an SVG box, using the station bounding box
+const MESH_W = 760, MESH_H = 520, MESH_PAD = 44
+const bounds = (() => {
+  const lngs = STATIONS.map(s => MUMBAI_LOCATIONS[s][0]), lats = STATIONS.map(s => MUMBAI_LOCATIONS[s][1])
+  return { minLng: Math.min(...lngs), maxLng: Math.max(...lngs), minLat: Math.min(...lats), maxLat: Math.max(...lats) }
+})()
+function project([lng, lat]) {
+  const { minLng, maxLng, minLat, maxLat } = bounds
+  const x = MESH_PAD + ((lng - minLng) / (maxLng - minLng)) * (MESH_W - 2 * MESH_PAD)
+  const y = MESH_PAD + ((maxLat - lat) / (maxLat - minLat)) * (MESH_H - 2 * MESH_PAD)
+  return [x, y]
+}
+function trafficColor(count) {
+  if (count > 10) return '#f87171'   // red — high
+  if (count > 3) return '#fbbf24'    // amber — medium
+  return '#22d3ee'                   // cyan — low
+}
+
+function MobilityMesh({ tickets, simOn, setSimOn, onReset }) {
+  const routeCount = useMemo(() => {
+    const m = {}
+    tickets.forEach(t => { const k = `${t.from}→${t.to}`; m[k] = (m[k] || 0) + 1 })
+    return m
+  }, [tickets])
+  const zoneCount = useMemo(() => {
+    const m = {}
+    tickets.forEach(t => { m[t.from] = (m[t.from] || 0) + 1 })
+    return m
+  }, [tickets])
+
+  const revenue = tickets.reduce((s, t) => s + t.fare, 0)
+  const avgDist = tickets.length ? tickets.reduce((s, t) => s + t.dist, 0) / tickets.length : 0
+  const activeZones = new Set(tickets.map(t => t.from)).size
+  const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Kpi icon={Icon.users} label="Total Commuters" value={tickets.length} sub="Ledger entries" accent="bg-cyan-500" />
+        <Kpi icon={Icon.chart} label="Network Revenue" value={inr(revenue)} sub="All modes" accent="bg-emerald-500" />
+        <Kpi icon={Icon.mesh} label="Avg Distance" value={`${avgDist.toFixed(1)} km`} sub="Per journey" accent="bg-indigo-500" />
+        <Kpi icon={Icon.ticket} label="Active Zones" value={activeZones} sub={`${STATIONS.length} stations`} accent="bg-sky-500" />
+      </div>
+
+      <Glass className="p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Real-time Mobility Mesh</h2>
+            <p className="text-xs text-slate-500">Optimistic offline validation · trips sync to the settlement ledger</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setSimOn(!simOn)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${simOn ? 'bg-gradient-to-br from-cyan-400 to-sky-500 text-white shadow-lg shadow-cyan-500/25' : 'border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${simOn ? 'bg-white animate-pulse' : 'bg-slate-500'}`} />
+              {simOn ? 'Live Simulation ON' : 'Start Live Simulation'}
+            </button>
+            <button onClick={onReset} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-rose-300 transition hover:bg-rose-400/10">Reset</button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl bg-[#060a12] ring-1 ring-white/5">
+          <svg viewBox={`0 0 ${MESH_W} ${MESH_H}`} className="w-full" style={{ minWidth: 520 }}>
+            <defs>
+              <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.15" />
+                <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <rect x="0" y="0" width={MESH_W} height={MESH_H} fill="url(#glow)" />
+            {/* arcs */}
+            {tickets.slice(0, 200).map((t, i) => {
+              const [x1, y1] = project(getCoords(t.from)), [x2, y2] = project(getCoords(t.to))
+              const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - Math.hypot(x2 - x1, y2 - y1) * 0.28
+              const c = trafficColor(routeCount[`${t.from}→${t.to}`] || 1)
+              return <path key={t.hash + i} d={`M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`} fill="none" stroke={c} strokeWidth="1.4" strokeOpacity="0.5" />
+            })}
+            {/* station nodes */}
+            {STATIONS.map(s => {
+              const [x, y] = project(MUMBAI_LOCATIONS[s])
+              const c = zoneCount[s] || 0
+              const r = 3 + Math.min(c, 12) * 0.7
+              const col = c > 0 ? trafficColor(c) : '#475569'
+              return (
+                <g key={s}>
+                  {c > 0 && <circle cx={x} cy={y} r={r + 4} fill={col} opacity="0.15" />}
+                  <circle cx={x} cy={y} r={r} fill={col} stroke="#0b0f17" strokeWidth="1" />
+                  {c > 1 && <text x={x + r + 3} y={y + 3} fontSize="8.5" fill="#94a3b8">{s.replace(/ \(.*\)/, '')}</text>}
+                </g>
+              )
+            })}
+          </svg>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: '#22d3ee' }} /> Low traffic</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: '#fbbf24' }} /> Medium</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: '#f87171' }} /> High density</span>
+          <span className="ml-auto">Node size = departures · arc = journey</span>
+        </div>
+      </Glass>
+    </div>
+  )
+}
+
+/* ---- Ticketing (Account-Based Ticketing) ---- */
+function TicketingView({ onBook, tickets }) {
+  const [form, setForm] = useState({ name: 'Riya Sen', from: STATIONS[0], to: STATIONS[5], mode: TRANSIT_MODES[0] })
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const dist = haversine(getCoords(form.from), getCoords(form.to))
+  const fare = fareFor(dist, form.mode)
+  const split = settlementSplit(fare, form.mode)
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <Glass className="p-5 lg:col-span-2">
+        <h2 className="mb-4 text-sm font-semibold text-white">Issue Ticket · ABT</h2>
+        <form onSubmit={(e) => { e.preventDefault(); onBook(form) }} className="space-y-4">
+          <div>
+            <label className={labelCls}>Passenger</label>
+            <input className={fieldCls} value={form.name} onChange={e => set('name', e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>From</label>
+              <select className={fieldCls} value={form.from} onChange={e => set('from', e.target.value)}>
+                {STATIONS.map(s => <option key={s} className="bg-[#0d1017]">{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>To</label>
+              <select className={fieldCls} value={form.to} onChange={e => set('to', e.target.value)}>
+                {STATIONS.map(s => <option key={s} className="bg-[#0d1017]">{s}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>Mode</label>
+            <select className={fieldCls} value={form.mode} onChange={e => set('mode', e.target.value)}>
+              {TRANSIT_MODES.map(m => <option key={m} className="bg-[#0d1017]">{m}</option>)}
+            </select>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-slate-400">Distance</span><span className="text-white">{dist.toFixed(1)} km</span>
+            </div>
+            <div className="mt-2 flex items-center justify-between">
+              <span className="text-sm text-slate-400">Fare</span>
+              <span className="text-xl font-semibold text-cyan-300">₹{fare.toFixed(1)}</span>
+            </div>
+            <div className="mt-2 border-t border-white/5 pt-2 text-[11px] text-slate-500">Settlement · {splitLabel(split)}</div>
+          </div>
+
+          <button type="submit" disabled={form.from === form.to}
+            className="w-full rounded-xl bg-gradient-to-br from-cyan-400 to-sky-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40">
+            Book & Sign to Ledger
+          </button>
+        </form>
+      </Glass>
+
+      <div className="lg:col-span-3">
+        <TableShell title="Recent Tickets" count={tickets.length} columns={['Tx Hash', 'Commuter', 'Route', 'Mode', 'Fare']}>
+          {tickets.slice(0, 12).map(t => (
+            <tr key={t.hash} className="text-slate-300 transition hover:bg-white/[0.03]">
+              <td className="px-5 py-3 font-mono text-xs text-cyan-300/80">{t.hash.slice(0, 12)}…</td>
+              <td className="px-5 py-3 text-white">{t.name}</td>
+              <td className="px-5 py-3 text-slate-400">{t.from} → {t.to}</td>
+              <td className="px-5 py-3 text-slate-400">{t.mode}</td>
+              <td className="px-5 py-3">₹{t.fare.toFixed(0)}</td>
+            </tr>
+          ))}
+          {tickets.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-slate-500">No tickets yet.</td></tr>}
+        </TableShell>
+      </div>
+    </div>
+  )
+}
+
+/* ---- Trustless Settlement Layer ---- */
+function SettlementView({ tickets, onExport }) {
+  const operators = useMemo(() => {
+    const m = {}
+    tickets.forEach(t => Object.entries(t.split).forEach(([op, amt]) => { m[op] = (m[op] || 0) + amt }))
+    return Object.entries(m).sort((a, b) => b[1] - a[1])
+  }, [tickets])
+  const total = operators.reduce((s, [, v]) => s + v, 0)
+  const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
+
+  const exportLedger = () => {
+    downloadCSV('transitos-settlement-ledger.csv', [
+      ['Tx Hash', 'Timestamp', 'Commuter', 'From', 'To', 'Mode', 'Distance (km)', 'Fare', 'Settlement Split'],
+      ...tickets.map(t => [t.hash, new Date(t.ts).toISOString(), t.name, t.from, t.to, t.mode, t.dist.toFixed(2), t.fare.toFixed(2), splitLabel(t.split)]),
+    ])
+    onExport('Settlement ledger exported as CSV')
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Glass className="p-5">
+          <h2 className="mb-1 text-sm font-semibold text-white">Trustless Settlement · Revenue Split</h2>
+          <p className="mb-4 text-xs text-slate-500">Off-chain batch aggregation → Polygon L2 smart contract</p>
+          <BarChart accent="from-emerald-400 to-teal-400"
+            data={operators.map(([op, amt]) => ({ label: op, value: Number(amt.toFixed(0)), display: inr(amt) }))} />
+        </Glass>
+        <Glass className="p-5">
+          <h2 className="mb-4 text-sm font-semibold text-white">Batch Summary</h2>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+              <span className="text-sm text-slate-400">Settled Volume</span><span className="font-semibold text-white">{inr(total)}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+              <span className="text-sm text-slate-400">Transactions batched</span><span className="font-semibold text-white">{tickets.length}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+              <span className="text-sm text-slate-400">Merkle root</span><span className="font-mono text-xs text-cyan-300">{tickets[0] ? txHash('batch' + tickets.length).slice(0, 18) + '…' : '—'}</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3">
+              <span className="text-sm text-emerald-200">Finality</span><span className="text-sm font-semibold text-emerald-300">Polygon L2 · confirmed</span>
+            </div>
+          </div>
+        </Glass>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={exportLedger} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-400/10">
+          <Icon.download className="h-4 w-4" /> Export Ledger CSV
+        </button>
+      </div>
+
+      <TableShell title="Blockchain Settlement Ledger" count={tickets.length} columns={['Tx Hash', 'Commuter', 'Route', 'Mode', 'Dist', 'Fare', 'Split']}>
+        {tickets.slice(0, 60).map(t => (
+          <tr key={t.hash} className="text-slate-300 transition hover:bg-white/[0.03]">
+            <td className="px-5 py-3 font-mono text-xs text-cyan-300/80">{t.hash.slice(0, 12)}…</td>
+            <td className="px-5 py-3 text-white">{t.name}</td>
+            <td className="px-5 py-3 text-slate-400">{t.from} → {t.to}</td>
+            <td className="px-5 py-3 text-slate-400">{t.mode}</td>
+            <td className="px-5 py-3">{t.dist.toFixed(1)} km</td>
+            <td className="px-5 py-3">₹{t.fare.toFixed(0)}</td>
+            <td className="px-5 py-3 text-[11px] text-slate-500">{splitLabel(t.split)}</td>
+          </tr>
+        ))}
+        {tickets.length === 0 && <tr><td colSpan={7} className="px-5 py-8 text-center text-sm text-slate-500">Ledger empty.</td></tr>}
       </TableShell>
     </div>
   )

@@ -1306,12 +1306,36 @@ function MobilityMesh({ tickets, simOn, setSimOn, onReset }) {
         <div className="overflow-x-auto rounded-xl bg-[#060a12] ring-1 ring-white/5">
           <svg viewBox={`0 0 ${MESH_W} ${MESH_H}`} className="w-full" style={{ minWidth: 520 }}>
             <defs>
-              <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.15" />
-                <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
+              <radialGradient id="sea" cx="55%" cy="45%" r="75%">
+                <stop offset="0%" stopColor="#0b1f38" />
+                <stop offset="100%" stopColor="#060b16" />
               </radialGradient>
+              <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#16324a" />
+                <stop offset="100%" stopColor="#0e2334" />
+              </linearGradient>
             </defs>
-            <rect x="0" y="0" width={MESH_W} height={MESH_H} fill="url(#glow)" />
+
+            {/* Arabian Sea base */}
+            <rect x="0" y="0" width={MESH_W} height={MESH_H} fill="url(#sea)" />
+
+            {/* graticule */}
+            <g stroke="#1e3a52" strokeWidth="0.5" opacity="0.5">
+              {[95, 190, 285, 380, 475, 570, 665].map(x => <line key={'v' + x} x1={x} y1="0" x2={x} y2={MESH_H} />)}
+              {[104, 208, 312, 416].map(y => <line key={'h' + y} x1="0" y1={y} x2={MESH_W} y2={y} />)}
+            </g>
+
+            {/* Mumbai peninsula + suburbs (land under the western/central stations) */}
+            <path d="M 40 120 C 28 200 30 280 55 330 C 75 390 92 450 112 500 L 150 500 C 185 440 230 390 270 340 C 295 300 300 260 275 215 C 255 180 200 150 165 150 C 120 150 60 120 40 120 Z"
+              fill="url(#land)" stroke="#2a5578" strokeWidth="1.2" strokeOpacity="0.7" />
+            {/* Eastern mainland — Thane, Kalyan, Navi Mumbai, Panvel */}
+            <path d="M 340 90 C 360 70 380 55 400 44 L 760 44 L 760 520 L 330 520 C 360 470 390 430 410 390 C 435 340 445 300 430 255 C 415 215 380 150 355 120 C 348 108 342 99 340 90 Z"
+              fill="url(#land)" stroke="#2a5578" strokeWidth="1.2" strokeOpacity="0.7" />
+
+            {/* water labels */}
+            <text x="150" y="70" fontSize="11" fill="#3b6a8f" letterSpacing="2" opacity="0.8">ARABIAN SEA</text>
+            <text x="300" y="300" fontSize="9" fill="#3b6a8f" letterSpacing="1.5" opacity="0.7" transform="rotate(-58 300 300)">THANE CREEK</text>
+
             {/* arcs */}
             {tickets.slice(0, 200).map((t, i) => {
               const [x1, y1] = project(getCoords(t.from)), [x2, y2] = project(getCoords(t.to))

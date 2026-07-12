@@ -1,0 +1,489 @@
+import React, { useState, useMemo } from 'react'
+
+/* ------------------------------------------------------------------ */
+/*  Mock data — seeds the local application state                      */
+/* ------------------------------------------------------------------ */
+const initialVehicles = [
+  { id: 'V-01', registration: 'MH-01-TR-4451', model: 'Tata Ace', type: 'Light Truck', capacity: 750, status: 'Available' },
+  { id: 'V-02', registration: 'MH-02-TR-9923', model: 'Mahindra Bolero', type: 'Pickup', capacity: 1200, status: 'Available' },
+  { id: 'V-03', registration: 'MH-04-TR-1188', model: 'Ashok Leyland Dost', type: 'Light Truck', capacity: 1500, status: 'On Trip' },
+  { id: 'V-04', registration: 'MH-01-TR-7732', model: 'Tata Intra', type: 'Light Truck', capacity: 1000, status: 'In Shop' },
+]
+
+const initialDrivers = [
+  { id: 'D-01', name: 'Ramesh Kumar', license: 'MH-DL-2018-001', safetyScore: 98, status: 'Available' },
+  { id: 'D-02', name: 'Suresh Singh', license: 'MH-DL-2019-042', safetyScore: 92, status: 'Available' },
+  { id: 'D-03', name: 'Amit Patel', license: 'MH-DL-2015-112', safetyScore: 100, status: 'On Trip' },
+  { id: 'D-04', name: 'Vikram Desai', license: 'MH-DL-2021-088', safetyScore: 85, status: 'Suspended' },
+]
+
+const initialTrips = [
+  { id: 'T-1001', source: 'Andheri East', destination: 'Bandra Kurla Complex', vehicleId: 'V-03', driverId: 'D-03', weight: 1400, status: 'Dispatched' },
+]
+
+/* ------------------------------------------------------------------ */
+/*  Status → color mapping                                             */
+/* ------------------------------------------------------------------ */
+const STATUS = {
+  Available:  { dot: 'bg-emerald-400', text: 'text-emerald-300', ring: 'ring-emerald-400/30', chip: 'bg-emerald-400/10' },
+  'On Trip':  { dot: 'bg-sky-400',     text: 'text-sky-300',     ring: 'ring-sky-400/30',     chip: 'bg-sky-400/10' },
+  'In Shop':  { dot: 'bg-amber-400',   text: 'text-amber-300',   ring: 'ring-amber-400/30',   chip: 'bg-amber-400/10' },
+  Suspended:  { dot: 'bg-rose-400',    text: 'text-rose-300',    ring: 'ring-rose-400/30',    chip: 'bg-rose-400/10' },
+  Retired:    { dot: 'bg-rose-400',    text: 'text-rose-300',    ring: 'ring-rose-400/30',    chip: 'bg-rose-400/10' },
+  Dispatched: { dot: 'bg-sky-400',     text: 'text-sky-300',     ring: 'ring-sky-400/30',     chip: 'bg-sky-400/10' },
+}
+
+function Pill({ status }) {
+  const s = STATUS[status] || STATUS.Available
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${s.chip} ${s.text} ${s.ring}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${s.dot} shadow-[0_0_8px] shadow-current`} />
+      {status}
+    </span>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Icons (inline SVG — no dependency)                                 */
+/* ------------------------------------------------------------------ */
+const Icon = {
+  grid: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>,
+  truck: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>,
+  users: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.5a3 3 0 0 1 0 5.8"/><path d="M18 14.5a5 5 0 0 1 2.5 4.5"/></svg>,
+  send: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>,
+  gauge: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 13.5 16 9"/><path d="M4 20a8 8 0 1 1 16 0"/></svg>,
+  bolt: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>,
+}
+
+/* ------------------------------------------------------------------ */
+/*  Small building blocks                                              */
+/* ------------------------------------------------------------------ */
+function Glass({ className = '', children }) {
+  return (
+    <div className={`rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl shadow-[0_8px_40px_-12px_rgba(0,0,0,0.6)] ${className}`}>
+      {children}
+    </div>
+  )
+}
+
+function Kpi({ icon: I, label, value, sub, accent }) {
+  return (
+    <Glass className="p-5 relative overflow-hidden group">
+      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl opacity-30 ${accent}`} />
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[13px] font-medium text-slate-400">{label}</p>
+          <p className="mt-2 text-3xl font-semibold tracking-tight text-white">{value}</p>
+          {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+        </div>
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/5 text-slate-200 ring-1 ring-white/10">
+          <I className="h-5 w-5" />
+        </div>
+      </div>
+    </Glass>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  App                                                                */
+/* ------------------------------------------------------------------ */
+export default function App() {
+  const [vehicles, setVehicles] = useState(initialVehicles)
+  const [drivers, setDrivers] = useState(initialDrivers)
+  const [trips, setTrips] = useState(initialTrips)
+  const [view, setView] = useState('dashboard')
+  const [dispatchOpen, setDispatchOpen] = useState(false)
+  const [toast, setToast] = useState(null)
+
+  const flash = (msg, tone = 'ok') => {
+    setToast({ msg, tone })
+    setTimeout(() => setToast(null), 2600)
+  }
+
+  /* ---- derived KPIs ---- */
+  const kpis = useMemo(() => {
+    const active = vehicles.filter(v => v.status === 'On Trip').length
+    const available = vehicles.filter(v => v.status === 'Available').length
+    const inShop = vehicles.filter(v => v.status === 'In Shop').length
+    const onDuty = drivers.filter(d => d.status === 'On Trip').length
+    const utilization = vehicles.length ? Math.round((active / vehicles.length) * 100) : 0
+    const activeTrips = trips.filter(t => t.status === 'Dispatched').length
+    return { active, available, inShop, onDuty, utilization, activeTrips }
+  }, [vehicles, drivers, trips])
+
+  /* ---- dispatch ---- */
+  const availVehicles = vehicles.filter(v => v.status === 'Available')
+  const availDrivers = drivers.filter(d => d.status === 'Available')
+
+  const dispatchTrip = ({ source, destination, vehicleId, driverId, weight }) => {
+    setVehicles(vs => vs.map(v => v.id === vehicleId ? { ...v, status: 'On Trip' } : v))
+    setDrivers(ds => ds.map(d => d.id === driverId ? { ...d, status: 'On Trip' } : d))
+    const num = 1002 + trips.filter(t => t.id.startsWith('T-')).length
+    setTrips(ts => [
+      { id: `T-${num}`, source, destination, vehicleId, driverId, weight: Number(weight), status: 'Dispatched' },
+      ...ts,
+    ])
+    setDispatchOpen(false)
+    flash('Trip dispatched — vehicle & driver now On Trip')
+  }
+
+  const completeTrip = (trip) => {
+    setVehicles(vs => vs.map(v => v.id === trip.vehicleId ? { ...v, status: 'Available' } : v))
+    setDrivers(ds => ds.map(d => d.id === trip.driverId ? { ...d, status: 'Available' } : d))
+    setTrips(ts => ts.map(t => t.id === trip.id ? { ...t, status: 'Completed' } : t))
+    flash('Trip completed — assets released to Available')
+  }
+
+  const nav = [
+    { id: 'dashboard', label: 'Dashboard', icon: Icon.grid },
+    { id: 'vehicles', label: 'Vehicles', icon: Icon.truck },
+    { id: 'drivers', label: 'Drivers', icon: Icon.users },
+    { id: 'trips', label: 'Trips', icon: Icon.send },
+  ]
+
+  return (
+    <div className="min-h-screen bg-[#07090e] text-slate-200 font-sans antialiased">
+      {/* ambient background glows */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-40 -left-24 h-96 w-96 rounded-full bg-sky-500/10 blur-[120px]" />
+        <div className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
+        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-indigo-500/10 blur-[120px]" />
+      </div>
+
+      <div className="relative flex">
+        {/* ---------------- Sidebar ---------------- */}
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-white/5 bg-white/[0.02] px-4 py-6 backdrop-blur-xl md:flex">
+          <div className="flex items-center gap-2.5 px-2">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-lg shadow-sky-500/20">
+              <Icon.bolt className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white leading-none">TransitOps</p>
+              <p className="mt-1 text-[11px] text-slate-500">Operations Console</p>
+            </div>
+          </div>
+
+          <nav className="mt-8 space-y-1">
+            {nav.map(n => {
+              const active = view === n.id
+              return (
+                <button key={n.id} onClick={() => setView(n.id)}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
+                    ${active ? 'bg-white/10 text-white ring-1 ring-white/10 shadow-inner' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}>
+                  <n.icon className="h-[18px] w-[18px]" />
+                  {n.label}
+                </button>
+              )
+            })}
+          </nav>
+
+          <div className="mt-auto">
+            <Glass className="p-3">
+              <p className="text-[11px] text-slate-400">Offline-ready · synced</p>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
+                <p className="text-xs text-slate-300">All systems nominal</p>
+              </div>
+            </Glass>
+          </div>
+        </aside>
+
+        {/* ---------------- Main ---------------- */}
+        <main className="min-h-screen flex-1">
+          {/* header */}
+          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/5 bg-[#07090e]/70 px-6 py-4 backdrop-blur-xl">
+            <div>
+              <h1 className="text-lg font-semibold tracking-tight text-white capitalize">{view}</h1>
+              <p className="text-xs text-slate-500">Mumbai Fleet · Real-time operations</p>
+            </div>
+            <button onClick={() => setDispatchOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">
+              <Icon.send className="h-4 w-4" /> Dispatch Trip
+            </button>
+          </header>
+
+          <div className="px-6 py-6">
+            {view === 'dashboard' && <Dashboard kpis={kpis} vehicles={vehicles} trips={trips} drivers={drivers} onComplete={completeTrip} />}
+            {view === 'vehicles' && <VehicleTable vehicles={vehicles} />}
+            {view === 'drivers' && <DriverTable drivers={drivers} />}
+            {view === 'trips' && <TripTable trips={trips} vehicles={vehicles} drivers={drivers} onComplete={completeTrip} />}
+          </div>
+        </main>
+      </div>
+
+      {/* ---------------- Dispatch modal ---------------- */}
+      {dispatchOpen && (
+        <DispatchModal
+          vehicles={availVehicles}
+          drivers={availDrivers}
+          onClose={() => setDispatchOpen(false)}
+          onDispatch={dispatchTrip}
+          onError={(m) => flash(m, 'err')}
+        />
+      )}
+
+      {/* ---------------- Toast ---------------- */}
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
+          <div className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium backdrop-blur-xl shadow-2xl
+            ${toast.tone === 'err' ? 'border-rose-400/30 bg-rose-500/15 text-rose-200' : 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${toast.tone === 'err' ? 'bg-rose-400' : 'bg-emerald-400'} shadow-[0_0_8px] shadow-current`} />
+            {toast.msg}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Dashboard view                                                     */
+/* ------------------------------------------------------------------ */
+function Dashboard({ kpis, vehicles, trips, drivers, onComplete }) {
+  const nameOf = (id, list) => list.find(x => x.id === id)?.name || list.find(x => x.id === id)?.model || id
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi icon={Icon.truck} label="Active Vehicles" value={kpis.active} sub={`${kpis.available} available · ${kpis.inShop} in shop`} accent="bg-sky-500" />
+        <Kpi icon={Icon.users} label="Drivers On Duty" value={kpis.onDuty} sub={`${drivers.length} total drivers`} accent="bg-emerald-500" />
+        <Kpi icon={Icon.send} label="Active Trips" value={kpis.activeTrips} sub="Currently dispatched" accent="bg-indigo-500" />
+        <FleetGauge value={kpis.utilization} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* fleet snapshot */}
+        <Glass className="lg:col-span-2 p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-white">Fleet Snapshot</h2>
+            <span className="text-xs text-slate-500">{vehicles.length} vehicles</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {vehicles.map(v => (
+              <div key={v.id} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-white">{v.model}</p>
+                  <p className="text-xs text-slate-500">{v.registration} · {v.capacity} kg</p>
+                </div>
+                <Pill status={v.status} />
+              </div>
+            ))}
+          </div>
+        </Glass>
+
+        {/* active trips */}
+        <Glass className="p-5">
+          <h2 className="mb-4 text-sm font-semibold text-white">Active Deliveries</h2>
+          <div className="space-y-3">
+            {trips.filter(t => t.status === 'Dispatched').length === 0 && (
+              <p className="text-sm text-slate-500">No active trips.</p>
+            )}
+            {trips.filter(t => t.status === 'Dispatched').map(t => (
+              <div key={t.id} className="rounded-xl border border-white/5 bg-white/[0.02] p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-slate-300">{t.id}</p>
+                  <Pill status={t.status} />
+                </div>
+                <p className="mt-2 text-sm text-white">{t.source} <span className="text-slate-500">→</span> {t.destination}</p>
+                <p className="mt-1 text-xs text-slate-500">{nameOf(t.driverId, drivers)} · {nameOf(t.vehicleId, vehicles)} · {t.weight} kg</p>
+                <button onClick={() => onComplete(t)}
+                  className="mt-3 w-full rounded-lg bg-white/5 py-2 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
+                  Complete Trip
+                </button>
+              </div>
+            ))}
+          </div>
+        </Glass>
+      </div>
+    </div>
+  )
+}
+
+function FleetGauge({ value }) {
+  return (
+    <Glass className="p-5 relative overflow-hidden">
+      <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-indigo-500 blur-2xl opacity-30" />
+      <p className="text-[13px] font-medium text-slate-400">Fleet Utilization</p>
+      <div className="mt-3 flex items-end gap-3">
+        <p className="text-3xl font-semibold tracking-tight text-white">{value}%</p>
+        <Icon.gauge className="mb-1 h-5 w-5 text-slate-500" />
+      </div>
+      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/5">
+        <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-500 transition-all duration-500" style={{ width: `${value}%` }} />
+      </div>
+    </Glass>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Tables                                                             */
+/* ------------------------------------------------------------------ */
+function TableShell({ title, count, columns, children }) {
+  return (
+    <Glass className="overflow-hidden">
+      <div className="flex items-center justify-between border-b border-white/5 px-5 py-4">
+        <h2 className="text-sm font-semibold text-white">{title}</h2>
+        <span className="rounded-full bg-white/5 px-2.5 py-1 text-xs text-slate-400">{count} records</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-white/5 text-xs uppercase tracking-wider text-slate-500">
+              {columns.map(c => <th key={c} className="px-5 py-3 font-medium">{c}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">{children}</tbody>
+        </table>
+      </div>
+    </Glass>
+  )
+}
+
+function VehicleTable({ vehicles }) {
+  return (
+    <TableShell title="Vehicle Registry" count={vehicles.length}
+      columns={['ID', 'Registration', 'Model', 'Type', 'Capacity', 'Status']}>
+      {vehicles.map(v => (
+        <tr key={v.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+          <td className="px-5 py-4 font-mono text-xs text-slate-500">{v.id}</td>
+          <td className="px-5 py-4 font-medium text-white">{v.registration}</td>
+          <td className="px-5 py-4">{v.model}</td>
+          <td className="px-5 py-4 text-slate-400">{v.type}</td>
+          <td className="px-5 py-4">{v.capacity} kg</td>
+          <td className="px-5 py-4"><Pill status={v.status} /></td>
+        </tr>
+      ))}
+    </TableShell>
+  )
+}
+
+function DriverTable({ drivers }) {
+  return (
+    <TableShell title="Driver Management" count={drivers.length}
+      columns={['ID', 'Name', 'License', 'Safety Score', 'Status']}>
+      {drivers.map(d => (
+        <tr key={d.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+          <td className="px-5 py-4 font-mono text-xs text-slate-500">{d.id}</td>
+          <td className="px-5 py-4 font-medium text-white">{d.name}</td>
+          <td className="px-5 py-4 font-mono text-xs text-slate-400">{d.license}</td>
+          <td className="px-5 py-4">
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/5">
+                <div className={`h-full rounded-full ${d.safetyScore >= 90 ? 'bg-emerald-400' : d.safetyScore >= 80 ? 'bg-amber-400' : 'bg-rose-400'}`} style={{ width: `${d.safetyScore}%` }} />
+              </div>
+              <span className="text-xs text-slate-400">{d.safetyScore}</span>
+            </div>
+          </td>
+          <td className="px-5 py-4"><Pill status={d.status} /></td>
+        </tr>
+      ))}
+    </TableShell>
+  )
+}
+
+function TripTable({ trips, vehicles, drivers, onComplete }) {
+  const nameOf = (id, list, key) => list.find(x => x.id === id)?.[key] || id
+  return (
+    <TableShell title="Trip Management" count={trips.length}
+      columns={['ID', 'Route', 'Driver', 'Vehicle', 'Cargo', 'Status', '']}>
+      {trips.map(t => (
+        <tr key={t.id} className="text-slate-300 transition hover:bg-white/[0.03]">
+          <td className="px-5 py-4 font-mono text-xs text-slate-500">{t.id}</td>
+          <td className="px-5 py-4 text-white">{t.source} <span className="text-slate-600">→</span> {t.destination}</td>
+          <td className="px-5 py-4">{nameOf(t.driverId, drivers, 'name')}</td>
+          <td className="px-5 py-4 text-slate-400">{nameOf(t.vehicleId, vehicles, 'model')}</td>
+          <td className="px-5 py-4">{t.weight} kg</td>
+          <td className="px-5 py-4"><Pill status={t.status} /></td>
+          <td className="px-5 py-4">
+            {t.status === 'Dispatched' && (
+              <button onClick={() => onComplete(t)}
+                className="rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/20 transition hover:bg-emerald-400/10">
+                Complete
+              </button>
+            )}
+          </td>
+        </tr>
+      ))}
+    </TableShell>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Dispatch modal — with business-rule validation                     */
+/* ------------------------------------------------------------------ */
+function DispatchModal({ vehicles, drivers, onClose, onDispatch, onError }) {
+  const [form, setForm] = useState({ source: '', destination: '', vehicleId: '', driverId: '', weight: '' })
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const selectedVehicle = vehicles.find(v => v.id === form.vehicleId)
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!form.source || !form.destination) return onError('Enter source and destination')
+    if (!form.vehicleId) return onError('Select an available vehicle')
+    if (!form.driverId) return onError('Select an available driver')
+    const w = Number(form.weight)
+    if (!w || w <= 0) return onError('Enter a valid cargo weight')
+    if (selectedVehicle && w > selectedVehicle.capacity)
+      return onError(`Cargo ${w}kg exceeds ${selectedVehicle.capacity}kg capacity`)
+    onDispatch(form)
+  }
+
+  const field = 'w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-sky-400/50 focus:bg-white/[0.07] focus:ring-2 focus:ring-sky-400/20'
+  const label = 'mb-1.5 block text-xs font-medium text-slate-400'
+
+  return (
+    <div className="fixed inset-0 z-40 grid place-items-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/10 bg-[#0d1017]/90 p-6 shadow-2xl backdrop-blur-2xl">
+        <div className="mb-5 flex items-start justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Dispatch New Trip</h2>
+            <p className="text-xs text-slate-500">Only available assets are selectable</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white/5 hover:text-white">✕</button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Source</label>
+              <input className={field} placeholder="e.g. Andheri East" value={form.source} onChange={e => set('source', e.target.value)} />
+            </div>
+            <div>
+              <label className={label}>Destination</label>
+              <input className={field} placeholder="e.g. BKC" value={form.destination} onChange={e => set('destination', e.target.value)} />
+            </div>
+          </div>
+
+          <div>
+            <label className={label}>Vehicle {vehicles.length === 0 && <span className="text-rose-400">· none available</span>}</label>
+            <select className={field} value={form.vehicleId} onChange={e => set('vehicleId', e.target.value)}>
+              <option value="" className="bg-[#0d1017]">Select vehicle…</option>
+              {vehicles.map(v => <option key={v.id} value={v.id} className="bg-[#0d1017]">{v.model} · {v.registration} · {v.capacity}kg</option>)}
+            </select>
+          </div>
+
+          <div>
+            <label className={label}>Driver {drivers.length === 0 && <span className="text-rose-400">· none available</span>}</label>
+            <select className={field} value={form.driverId} onChange={e => set('driverId', e.target.value)}>
+              <option value="" className="bg-[#0d1017]">Select driver…</option>
+              {drivers.map(d => <option key={d.id} value={d.id} className="bg-[#0d1017]">{d.name} · safety {d.safetyScore}</option>)}
+            </select>
+          </div>
+
+          <div>
+            <label className={label}>
+              Cargo Weight (kg)
+              {selectedVehicle && <span className="text-slate-500"> · max {selectedVehicle.capacity}kg</span>}
+            </label>
+            <input type="number" className={field} placeholder="e.g. 450" value={form.weight} onChange={e => set('weight', e.target.value)} />
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/10">Cancel</button>
+            <button type="submit" className="flex-1 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:brightness-110 active:scale-[0.98]">Dispatch</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
